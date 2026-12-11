@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PPL rover in 3D on silica sand No. 5</title>
+<link rel="stylesheet" href="lib/archivo.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#111317);--ink:light-dark(#16181d,#e8e9ec);--mute:light-dark(#5b6069,#a3a8b1);--line:light-dark(#dcdad4,#2a2e35);--card:light-dark(#ffffff,#181b20);--sky1:light-dark(#dde6ee,#1b222c);--sky2:light-dark(#f6f5f2,#111317);--sand:light-dark(#dcc9a3,#8c7a58);--sandd:light-dark(#b59e72,#6b5b3e);--F:#1f6feb;--R:#f08c00;--m:#7048e8;--A:light-dark(#4f5d75,#9fb0cc);--B:#d6336c;--C:light-dark(#0b7285,#3bc9db);--bad:#e03131}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.05;font-weight:800;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+.lede,.sub{margin:0;max-width:72ch;color:var(--mute)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding-top:0}
+.fig3{position:relative;height:clamp(400px,66vh,680px);border-radius:14px;overflow:hidden;background:linear-gradient(180deg,var(--sky1),var(--sky2) 80%);border:1px solid var(--line)}
+.fig3>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.tag{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--card);border:1px solid var(--line);white-space:nowrap;transform:translate(-50%,-100%)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
+.panel{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.who{font-weight:800;display:flex;align-items:center;gap:8px}.who small{font-weight:400;color:var(--mute);font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.ph{font-size:14px;color:var(--mute);margin:2px 0 6px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.nums b{display:block;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nums span{font-size:13px;color:var(--mute)}
+.bar{display:grid;grid-template-columns:48px minmax(0,1fr) 116px;align-items:center;gap:8px;font-size:13px;margin-top:5px}
+.bar .t{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar .t>div{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.bar .t>em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.6;left:10%}.bar .t>i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--bad)}
+.bar output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.state{margin-top:4px;font-size:13px;line-height:1.45;min-height:2.9em}.out{margin-top:8px;font-size:14px;line-height:1.4;min-height:4.2em;font-weight:600}.bad{color:var(--bad);font-weight:600}
+label{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+label output{font-weight:400;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:40px;accent-color:var(--ink);margin:0}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin:6px 0}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--F);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:14px}
+.fig{position:relative;height:340px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:14px;color:var(--mute);margin:6px 2px 0}
+svg text{font:13px Archivo,system-ui,sans-serif;fill:var(--ink)}svg .mu{fill:var(--mute)}
+.s-sand{fill:var(--sand)}.s-sandd{fill:var(--sandd)}.s-wh{fill:#2b2f36}.s-ax{stroke:var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:13px}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.rm{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;align-items:center;margin-top:8px;font-size:14px}.rmb{position:relative;display:flex;height:24px;border-radius:6px;overflow:hidden;background:var(--line)}.rmb i{flex:1 1 0}.rmb em{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink)}.rmx{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}.rmk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:8px}.rmk i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+td input{font:inherit;font-size:16px;width:6.5em;min-height:40px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+td input.chg{border-color:var(--m);box-shadow:inset 3px 0 0 var(--m)}td input.err{border-color:var(--bad);color:var(--bad)}
+.unit{color:var(--mute);font-size:13px;white-space:nowrap}
+textarea{width:100%;min-height:180px;font:13px/1.45 ui-monospace,Menlo,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.note{font-size:14px;color:var(--mute)}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:4px 32px}
+.notes p{margin:0 0 10px;font-size:15px}
+.foot{font-size:13px;color:var(--mute);padding-top:0}.foot a{color:inherit}
+/* figure mode (?fig=1): only the 3D view and the two sinkage plots, for a still in the article */
+body.figmode header,body.figmode .panel,body.figmode .hint,body.figmode section ~ section,body.figmode footer,body.figmode section h2,body.figmode section>.sub,body.figmode section>.note,body.figmode .rm,body.figmode .rmk,body.figmode .scroll,body.figmode .cap{display:none}
+body.figmode .stage{grid-template-columns:minmax(0,1fr);padding-bottom:0}body.figmode .fig3{height:620px}body.figmode .two{margin-top:0}
+@media(max-width:960px){.stage{grid-template-columns:minmax(0,1fr)}.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}}
+@media(max-width:600px){.fig3{height:380px}.fig{height:300px}}
+</style></head><body>
+<script>if(new URLSearchParams(location.search).get('fig')==='1')document.body.classList.add('figmode')</script>
+<header class="band">
+<h1>Push–pull locomotion rover on a silica-sand slope</h1>
+<p class="lede">The built rover (21.9 kg, wheels 170 mm in diameter and 60 mm wide) runs push–pull locomotion (PPL) up a slope of silica sand No. 5. Each wheel sinks to the depth the simulator's wheel model gives for its live load, and each phase is checked: the anchored pair must hold the rover and the actuator must move the other unit. If it fails, the rover slides back or gets stuck, with the failing pair in red. All values can be edited below.</p>
+</header>
+<main class="band stage">
+<div class="fig3" id="fig3"><div class="msg" id="msg">Loading the 3D view…</div>
+<div class="tag" id="tagC" hidden><span class="dot" style="background:var(--C)"></span> Built rover</div>
+<div class="hint">Drag to orbit · scroll or pinch to zoom · right-drag to pan</div></div>
+<div class="panel">
+<div class="card">
+<label for="th">Slope <output id="oTh">10°</output></label>
+<input type="range" id="th" min="0" max="35" step="0.5" value="10">
+<div class="seg" role="group" aria-label="Mass placement"><button id="mBal" aria-pressed="true">Balance (ρ* = 1)</button><button id="mFix" aria-pressed="false">Fixed by hand</button></div>
+<label for="xr">Mass position <output id="oXr">50 % of rail</output></label>
+<input type="range" id="xr" min="0" max="100" step="1" value="50" disabled>
+<div class="row" style="margin-top:6px"><button id="play">Pause</button><button id="spd">Speed 1×</button><button id="view">Reset view</button></div>
+</div>
+<div class="card" id="cC"></div>
+</div>
+</main>
+
+<section class="band">
+<h2>Sinkage and climbing</h2>
+<p class="sub" id="sinkLede">Sinkage of one wheel at its load on the current slope.</p>
+<div class="two">
+<div><div class="fig" id="fx"><svg id="sx" role="img" aria-label="Cross-section of a wheel in the sand, to scale"></svg></div><p class="cap">Cross-section to scale. Dashed line: D/6, below which Bekker's rigid-wheel model is usually trusted.</p></div>
+<div><div class="fig" id="fc"><svg id="sc" role="img" aria-label="Sinkage against load per wheel for the two wheels"></svg></div><p class="cap">Sinkage against load per wheel at slip 0.15. Filled dot: the rover's own load at equal loads.</p></div>
+</div>
+<div class="scroll" style="margin-top:14px"><table id="kf"></table></div>
+<h2 style="margin-top:24px;font-size:18px">Where the mass may sit, set by hand <span id="rmT" style="font-weight:400;color:var(--mute)"></span></h2>
+<p class="sub">Each bar runs along the rail, from the downhill end (0 %) to the uphill end (100 %), and shows what the quasi-static check predicts with the mass fixed there, at the current slope and settings. The black tick is the position of the "Fixed by hand" slider.</p>
+<div class="rmk"><span><i style="background:#12b886"></i>advances</span><span><i style="background:#f59f00"></i>anchor slides back</span><span><i style="background:#e03131"></i>a pair lifts off</span><span><i style="background:#868e96"></i>stuck: actuator or sinkage</span></div>
+<div class="rm"><span><span class="dot" style="background:var(--C)"></span> Built rover</span><div class="rmb" id="rmC"></div></div>
+<div class="rm" style="margin-top:2px"><span></span><div class="rmx"><span>downhill end</span><span>uphill end</span></div></div>
+<p class="note" style="margin-top:10px;max-width:80ch">The rover has no rail actuator: the mass is set by hand and stays fixed during a trial. "Fixed by hand" shows that case; "Balance" shows the set point a rail actuator would track.</p>
+</section>
+
+<section class="band">
+<h2>Parameters</h2>
+<p class="sub">Edit any value; the scene and figures update at once. A purple edge marks a value that differs from its preset. Edits are kept in this browser only.</p>
+<div class="two">
+<div class="scroll"><table><thead><tr><th>Rover</th><th class="n">Value</th><th></th></tr></thead><tbody id="pt"></tbody></table>
+<div class="row" style="margin-top:8px"><button id="rsC">Reset rover</button></div></div>
+<div>
+<div class="scroll"><table><thead><tr><th>Soil</th><th class="n">Value</th><th></th></tr></thead><tbody id="st"></tbody></table></div>
+<label for="soilSel" class="note" style="display:block;margin-top:8px">Soil sample</label>
+<div class="row" style="gap:8px;align-items:center"><select id="soilSel" style="flex:1;min-width:0">
+<option value="nominal">Silica sand No. 5, nominal</option><option value="soft">Silica sand No. 5, soft end of the sampled range</option><option value="stiff">Silica sand No. 5, stiff end of the sampled range</option>
+<option value="custom" hidden disabled>Custom</option></select><button id="soilReset" disabled>Reset soil</button></div>
+<p class="note" id="soilSrc"></p>
+<p class="note">Every value in the table can be typed over; the soil then shows as custom, and a purple edge marks what differs from the chosen sample.</p>
+</div>
+</div>
+<h2 style="margin-top:22px">Load or save parameters</h2>
+<p class="sub">Paste JSON or open a .json file. A file with keys <code>rover</code> and <code>soil</code> sets each one it contains; a single flat set goes to the rover.</p>
+<div class="row" style="margin:10px 0"><input type="file" id="file" accept=".json,application/json" aria-label="Open a parameter file" style="min-height:44px"></div>
+<textarea id="json" spellcheck="false" aria-label="Parameter JSON"></textarea>
+<div class="row" style="margin-top:8px"><button id="jApply">Apply JSON</button><button id="jShow">Show current</button><button id="jCopy">Copy</button></div>
+<p class="note" id="jMsg" aria-live="polite"></p>
+</section>
+
+<section class="band notes">
+<h2 style="grid-column:1/-1">What the picture assumes</h2>
+<p>Loads are quasi-static (Eq. 2): no load transfer from acceleration and no pitch from unequal sinkage. Each wheel sinks to the depth where the Wong–Reece normal stress integral carries its share of the pair load, at slip 0.15, exactly as the simulator's wheel table does. Above 1.4 r there is no solution and the wheel is drawn at 1.4 r in red. The D/6 load limit is the load per wheel at which the same integral gives a sinkage of D/6. In the rover cards, the red tick on each load bar marks the pair load at that limit, and the sinkage turns red past it; the black tick marks N_min, 10 % of the weight.</p>
+<p>Climbing check, per phase at nine points: the driving pair gives its drawbar pull at slip 0.15, or less at the torque limit, and the actuator must supply the rest of its unit's slope force within its limit, otherwise the rover is stuck. The anchored pair must hold the whole rover's slope force minus that pull with its shear and bulldozing capacity (the simulator's anchor_capacity), otherwise it slides back. The simulator's dynamic thresholds (0.5 s of sliding) and load transfer are not modelled, so its steepest slopes differ. The actuator limit of 430 N is 0.7 × the 614 N theoretical stall force of the wheelbase drive, and 5 N·m is the wheel motor's rated torque.</p>
+<p>Balance mode places the mass at the Eq. 3b set point for equal loads and clamps it to the rail. The rover has no rail actuator: the mass is set by hand and fixed during a trial, which Fixed mode shows. Track widths and body shapes are schematic; the wheel-pair mass (12 % of the total each) is assumed.</p>
+<p>The values come from the parameter sheet of the built rover: the total mass is weighed, the CoG height without the movable mass (203 mm) and the chassis CoG position (from the front-load fraction 0.488 at L = 360 mm) are measured, and the wheels are 170 mm in diameter and 60 mm wide. Assumed: the wheel-pair mass, the rail start relative to the rear contact, the CoG height of the movable mass (310 mm) and the phase duration. Soil: Wong's dry-sand Bekker values with the cohesion and friction angle of silica sand No. 5; the soft and stiff samples put k<sub>c</sub>, k<sub>φ</sub> and n at the ends of the simulator's sampling ranges. The closed-loop simulation excludes soil samples on which one wheel pair cannot carry the whole rover within the wheel model's range (sinkage up to 0.6 r); the soft-end sample is such a case.</p>
+</section>
+<footer class="band foot">Companion page of the article <i>Adaptive Center of Gravity Control for Push-Pull Locomotion Rovers on Slopes</i> by J. Schöning, Q. He, L. Niehaus and K. Iizuka (Frontiers in Control Engineering). Part of <a href="https://github.com/lniehaus/pplcog">pplcog</a>; a quasi-static view, not the closed-loop simulation behind the article's numbers. Runs fully in the browser; three.js r128 (MIT) and the Archivo font (SIL OFL 1.1) are bundled in <code>lib/</code>.</footer>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script>{
+const $=id=>document.getElementById(id),D2R=Math.PI/180;let g=9.81;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=0)=>Number.isFinite(v)?v.toFixed(d).replace('-','−'):'—';
+// ---------- parameter schema (display units) ----------
+const PK=[['M','Total mass','kg'],['mm','Movable mass','kg'],['fp','Wheel-pair mass / M','–'],['r','Wheel radius','mm'],['b','Wheel width','mm'],['Lmin','Wheelbase min','mm'],['Lmax','Wheelbase max','mm'],['rail','Rail travel','mm'],['rail0','Rail start from rear contact','mm'],['xiB','Body CoG from rear contact','mm'],['hB','CoG height without movable mass','mm'],['hM','Movable-mass CoG height','mm'],['track','Track width','mm'],['Tp','Phase duration','s'],['Fmax','Wheelbase actuator force limit','N'],['Tmax','Wheel torque limit','N·m']];
+// C = the built rover (pplcog.params.ROVER_UPDATED, preset "updated")
+const PRE={C:{M:21.9,mm:5,fp:0.12,r:85,b:60,Lmin:195,Lmax:375,rail:507,rail0:-111,xiB:174,hB:203,hM:310,track:200,Tp:2.5,Fmax:430,Tmax:5}};
+const KS=['C'];
+const SK=[['kc','k_c','kN/m^(n+1)'],['kphi','k_φ','kN/m^(n+2)'],['n','n','–'],['c','Cohesion c','Pa'],['phi','Friction angle φ','°'],['K','Shear modulus K','mm'],['a0','a₀','–'],['a1','a₁','–'],['lam','λ (exit)','–'],['rho','Bulk density','kg/m³']];
+const SOILS={nominal:{kc:0.99,kphi:1528.43,n:1.1,c:761.8,phi:22.3,K:10,a0:0.4,a1:0.15,lam:0.1,rho:1300,g:9.81}};
+SOILS.soft={...SOILS.nominal,kc:0.5,kphi:750,n:1.3};SOILS.stiff={...SOILS.nominal,kc:2,kphi:3000,n:0.9};
+const SOIL_LABEL={nominal:'Silica sand No. 5, nominal',soft:'Silica sand No. 5, soft end',stiff:'Silica sand No. 5, stiff end'};
+SOILS.nominal._src='Nominal values of the simulator (pplcog.params.Soil): Wong dry-sand k_c, k_φ and n with c and φ of silica sand No. 5, the testbench sand.';
+SOILS.soft._src=SOILS.stiff._src='Nominal values with k_c, k_φ and n at the end of the simulator\'s sampling ranges.';
+const soilVals=k=>{const o={};for(const[q]of SK)o[q]=SOILS[k][q];return o};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const kBull=1,motionB=false;
+let P={C:clone(PRE.C)},soil=soilVals('nominal'),soilName='nominal',soilBase='nominal';
+const LSK='ppl3d-public-v2';
+try{const s=JSON.parse(localStorage.getItem(LSK)||'null');if(s){Object.assign(P.C,s.C||{});Object.assign(soil,s.soil);soilName=s.soilName||'custom';soilBase=SOILS[s.soilBase]?s.soilBase:SOILS[soilName]?soilName:'nominal'}}catch(e){}
+const save=()=>{try{localStorage.setItem(LSK,JSON.stringify({C:P.C,soil,soilName,soilBase}))}catch(e){}};
+// ---------- derived SI model ----------
+function model(p){g=soil.g>0?soil.g:9.81;const M=p.M,mm=p.mm,mb=M-mm,mp=p.fp*M,mbody=mb-2*mp,mmS=1e-3;
+ const o={M,mm,mb,mp,mbody,W:M*g,r:p.r*mmS,b:p.b*mmS,Lmin:p.Lmin*mmS,Lmax:p.Lmax*mmS,railLen:p.rail*mmS,railLo:p.rail0*mmS,xiB:p.xiB*mmS,hB:p.hB*mmS,hM:p.hM*mmS,track:p.track*mmS,Tp:p.Tp,Fmax:p.Fmax,Tmax:p.Tmax};
+ o.S=o.Lmax-o.Lmin;o.railHi=o.railLo+o.railLen;o.h=(mb*o.hB+mm*o.hM)/M;o.Nmin=0.1*o.W;o.cache=new Map();return o}
+const xb=(o,L)=>(o.mp*L+o.mbody*o.xiB)/o.mb;
+const xmStar=(o,L,t)=>(o.M*(L/2+o.h*Math.tan(t))-o.mb*xb(o,L))/o.mm;
+const loads=(o,xm,L,t)=>{const xc=(o.mb*xb(o,L)+o.mm*xm)/o.M,NF=o.W/L*(xc*Math.cos(t)-o.h*Math.sin(t));return{xc,NF,NR:o.W*Math.cos(t)-NF}};
+const limEq=(o,L)=>Math.atan(((o.mm*o.railHi+o.mb*xb(o,L))/o.M-L/2)/o.h)/D2R;
+function valid(p){const e=[];for(const[k]of PK)if(!Number.isFinite(p[k]))e.push(k);
+ if(!(p.M>0))e.push('M');if(!(p.mm>0&&p.mm<p.M))e.push('mm');if(!(p.fp>=0&&p.fp*2*p.M<p.M-p.mm))e.push('fp');
+ for(const k of['r','b','Lmin','rail','hB','hM','track','Tp','Fmax','Tmax'])if(!(p[k]>0))e.push(k);if(!(p.Lmax>p.Lmin))e.push('Lmax');return e}
+// ---------- Wong–Reece wheel (port of sim/wheel_soil.wheel_forces_grid) ----------
+const GL=(()=>{const n=30,x=[],w=[];for(let i=1;i<=n;i++){let z=Math.cos(Math.PI*(i-0.25)/(n+0.5)),dp=1;for(let it=0;it<50;it++){let p0=1,p1=z;for(let k=2;k<=n;k++){const p2=((2*k-1)*z*p1-(k-1)*p0)/k;p0=p1;p1=p2}dp=n*(z*p1-p0)/(z*z-1);const dz=p1/dp;z-=dz;if(Math.abs(dz)<1e-15)break}x.push(z);w.push(2/((1-z*z)*dp*dp))}return{x,w}})();
+function wheel(z,s,o,S){const r=o.r,b=o.b,kk=(S.kc*1e3)/b+S.kphi*1e3,n=S.n,c=S.c,tp=Math.tan(S.phi*D2R),K=S.K*1e-3;
+ const thf=Math.acos(Math.max(-1,Math.min(1,1-z/r))),thr=-Math.acos(Math.max(-1,Math.min(1,1-S.lam*z/r))),thm=(S.a0+S.a1*Math.max(0,Math.min(1,s)))*thf,rn=kk*Math.pow(r,n);
+ let W=0,DP=0,Tq=0;const tau=(th,sig)=>{const j=r*((thf-th)-(1-s)*(Math.sin(thf)-Math.sin(th)));return Math.sign(j)*(c+sig*tp)*(1-Math.exp(-Math.abs(j)/K))};
+ for(let i=0;i<30;i++){const xA=GL.x[i],wq=GL.w[i];
+  const tA=0.5*(thf-thm)*xA+0.5*(thf+thm),wA=0.5*(thf-thm)*wq,sA=rn*Math.pow(Math.max(Math.cos(tA)-Math.cos(thf),0),n),uA=tau(tA,sA);
+  const tB=0.5*(thm-thr)*xA+0.5*(thm+thr),wB=0.5*(thm-thr)*wq,arg=thf-(tB-thr)*(thf-thm)/(thm-thr>0?thm-thr:1),sB=rn*Math.pow(Math.max(Math.cos(arg)-Math.cos(thf),0),n),uB=tau(tB,sB);
+  W+=(sA*Math.cos(tA)+uA*Math.sin(tA))*wA+(sB*Math.cos(tB)+uB*Math.sin(tB))*wB;DP+=(uA*Math.cos(tA)-sA*Math.sin(tA))*wA+(uB*Math.cos(tB)-sB*Math.sin(tB))*wB;Tq+=uA*wA+uB*wB}
+ return{W:r*b*W,DP:r*b*DP,T:r*r*b*Tq}}
+const SLIP=0.15;const d6Load=o=>o.W6??(o.W6=wheel(o.r/3,SLIP,o,soil).W);
+function sink(o,Wh,s=SLIP){if(!(Wh>0))return 0;const key=s.toFixed(4)+'|'+Math.round(Wh*10);if(o.cache.has(key))return o.cache.get(key);
+ const zmax=1.4*o.r;let z=null;if(wheel(zmax,s,o,soil).W>=Wh){let a=1e-7,b=zmax;for(let i=0;i<40;i++){const m=(a+b)/2;wheel(m,s,o,soil).W<Wh?a=m:b=m}z=(a+b)/2}
+ if(o.cache.size>6000)o.cache.clear();o.cache.set(key,z);return z}
+// ---------- climbing check (quasi-static version of sim/rover.step and its failure rules) ----------
+function bull(o,z){const ph=soil.phi*D2R,tp=Math.tan(ph),Nq=Math.exp(Math.PI*tp)*Math.tan(Math.PI/4+ph/2)**2,Nc=(Nq-1)/tp,Ng=2*(Nq+1)*tp,c2=Math.cos(ph)**2;
+ return o.b*(soil.c*z*(Nc-tp)*c2+0.5*soil.rho*g*z*z*(2*Ng/tp+1)*c2)}
+function anchorCap(o,Wh){const z=sink(o,Wh,0);if(z==null)return null;const A=o.b*o.r*Math.acos(Math.max(-1,Math.min(1,1-z/o.r)));
+ return 2*(A*soil.c+Wh*Math.tan(soil.phi*D2R)+kBull*bull(o,z))}
+function thrust(o,Wh){const z=sink(o,Wh,SLIP);if(z==null)return null;const e=wheel(z,SLIP,o,soil);if(e.T<=o.Tmax)return 2*e.DP;
+ const z0=sink(o,Wh,0);if(z0==null)return null;const e0=wheel(z0,0,o,soil);if(e0.T>o.Tmax)return 2*e0.DP;
+ let a=0,b=SLIP;for(let i=0;i<10;i++){const m=(a+b)/2,zm=sink(o,Wh,m);if(zm!=null&&wheel(zm,m,o,soil).T<=o.Tmax)a=m;else b=m}
+ return 2*wheel(sink(o,Wh,a),a,o,soil).DP}
+const moveRes=(o,z)=>motionB?2*kBull*bull(o,z):0;   // per pair
+// net push of a moving pair at slip s, torque limit respected (null: no sinkage balance)
+function pairPull(o,Wh,s){const z=sink(o,Wh,s);if(z==null)return null;const e=wheel(z,s,o,soil);return e.T<=o.Tmax?2*e.DP-moveRes(o,z):null}
+const WD_SLIPS=[0.05,0.15,0.3,0.45,0.6,0.75,0.95];
+function wdBest(o,Wh){let best=-Infinity,any=false;for(const s of WD_SLIPS){const v=pairPull(o,Wh,s);if(v!=null){any=true;best=Math.max(best,v)}}
+ if(!any){const z=sink(o,Wh,0);if(z==null)return null;const e=wheel(z,0,o,soil);return 2*e.DP-moveRes(o,z)}return best}
+function wdClimbs(o,th){const xm=(o.railLo+o.railHi)/2,ld=loads(o,xm,o.Lmax,th);if(ld.NF<=0||ld.NR<=0)return false;
+ const a=wdBest(o,ld.NF/2),b=wdBest(o,ld.NR/2);if(a==null||b==null)return false;return a+b>=o.M*g*Math.sin(th)&&a+b>0}
+function wdSteepest(o){if(!wdClimbs(o,0))return 0;let a=0,b=45;if(wdClimbs(o,b*D2R))return 45;for(let i=0;i<9;i++){const m=(a+b)/2;wdClimbs(o,m*D2R)?a=m:b=m}return a}
+const SEV={ok:0,slide:1,stall:2,sink:3,tip:4};
+function phaseCheck(o,typ,th,ns=9){const w={res:'ok',F:0,D:0,cap:1,ratio:0};
+ for(let i=0;i<ns;i++){const sm=i/(ns-1),L=typ==='C'?o.Lmax-o.S*sm:o.Lmin+o.S*sm,ld=loads(o,xmAt(o,L,th),L,th);let res='ok';
+  if(ld.NF<=0||ld.NR<=0)res='tip';
+  else{const Nd=typ==='C'?ld.NR:ld.NF,Na=typ==='C'?ld.NF:ld.NR,md=typ==='C'?o.M-o.mp:o.mp,H0=thrust(o,Nd/2),zd=sink(o,Nd/2,SLIP),H=H0==null||zd==null?null:H0-moveRes(o,zd),cap=anchorCap(o,Na/2);
+   if(H==null||cap==null)res='sink';
+   else{const F=md*g*Math.sin(th)-H,D=o.M*g*Math.sin(th)-H,ratio=Math.abs(D)/cap;
+    if(Math.abs(F)>Math.abs(w.F))w.F=F;if(ratio>w.ratio){w.ratio=ratio;w.D=D;w.cap=cap}
+    res=Math.abs(F)>o.Fmax?'stall':ratio>1?'slide':'ok'}}
+  if(SEV[res]>SEV[w.res])w.res=res}
+ return w}
+const climbs=(o,th)=>phaseCheck(o,'C',th,5).res==='ok'&&phaseCheck(o,'E',th,5).res==='ok';
+function steepest(o){if(!climbs(o,0))return 0;if(climbs(o,45*D2R))return 45;let a=0,b=45;for(let i=0;i<9;i++){const m=(a+b)/2;climbs(o,m*D2R)?a=m:b=m}return a}
+const per3=f=>Object.fromEntries(KS.map(k=>[k,f(k)]));
+let OUT={},STEEP=per3(()=>NaN),WD=per3(()=>NaN),RM=per3(()=>null),stT=0;
+const RMC={ok:'#12b886',slide:'#f59f00',tip:'#e03131',stall:'#868e96',sink:'#868e96'},RMN=26;
+function railMap(o){const km=mode,kf=fixFrac,out=[];mode='fix';for(let i=0;i<RMN;i++){fixFrac=i/(RMN-1);const C=phaseCheck(o,'C',theta,5),E=phaseCheck(o,'E',theta,5);out.push(SEV[E.res]>SEV[C.res]?E.res:C.res)}mode=km;fixFrac=kf;return out}
+function drawRail(){$('rmT').textContent='· '+fmt(theta/D2R,1)+'° slope';for(const k of KS){const m=RM[k],el=$('rm'+k);if(!m){el.innerHTML='';continue}
+ el.innerHTML=m.map(r=>`<i style="background:${RMC[r]}"></i>`).join('')+(mode==='fix'?`<em style="left:${fixFrac*100}%"></em>`:'')}}
+function evalAll(){for(const k of KS)OUT[k]={C:phaseCheck(O[k],'C',theta),E:phaseCheck(O[k],'E',theta)}}
+function schedSteep(){STEEP=per3(()=>NaN);WD=per3(()=>NaN);clearTimeout(stT);stT=setTimeout(()=>{STEEP=per3(k=>steepest(O[k]));WD=per3(k=>wdSteepest(O[k]));RM=per3(k=>railMap(O[k]));keyfig();drawRail()},250)}
+// position of both units through the phases, following each phase's outcome
+function traj(o,Rk,tt){tt=Math.max(0,tt||0);const kNow=Math.floor(tt/o.Tp),s=Math.min(1,tt/o.Tp-kNow),spin=o.S/(1-SLIP);let xR=0,xF=o.Lmax,rR=0,rF=0,xmax=o.Lmax;const prints=[];
+ for(let k=0;k<=kNow;k++){const typ=k%2?'E':'C',res=Rk[typ].res,last=k===kNow,sm=(1-Math.cos(Math.PI*(last?s:1)))/2;
+  if(SEV[res]>=2){const sp=(tt-k*o.Tp)/o.Tp*spin;if(typ==='C')rR+=sp;else rF+=sp;return{k,typ,res,stuck:true,L:xF-xR,xR,xF,rR,rF,prints,xmax,fail:typ}}
+  let nR,nF,L;
+  if(typ==='C'){L=o.Lmax-o.S*sm;if(res==='ok'){nF=xF;nR=xF-L;rR+=nR-xR;prints.push([xF,xF,1])}else{nR=xR;nF=xR+L;rR+=spin*sm;prints.push([nF,xF,1])}}
+  else{L=o.Lmin+o.S*sm;if(res==='ok'){nR=xR;nF=xR+L;rF+=nF-xF;prints.push([xR,xR,0])}else{nF=xF;nR=xF-L;rF+=spin*sm;prints.push([nR,xR,0])}}
+  xmax=Math.max(xmax,nF);
+  if(last)return{k,typ,res,stuck:false,L,xR:nR,xF:nF,rR,rF,prints,xmax,fail:res==='ok'?null:typ};
+  xR=nR;xF=nF}}
+function verdict(k){const o=O[k],C=OUT[k].C,E=OUT[k].E,w=SEV[E.res]>SEV[C.res]?E:C,typ=w===E?'extend':'contract',S=o.S*1000;
+ if(w.res==='ok')return{ok:true,text:`Climbs ${fmt(S)} mm per cycle. The anchor uses up to ${fmt(Math.max(C.ratio,E.ratio)*100)} % of its holding capacity.`};
+ if(w.res==='slide'){const n=(C.res==='ok')+(E.res==='ok')-1;return{ok:false,text:`${typ==='contract'?'Front':'Rear'} anchor slides back in the ${typ} phase: needs ${fmt(Math.abs(w.D))} N, soil holds ${fmt(w.cap)} N. Net ${n>0?'+':''}${fmt(n*S)} mm per cycle.`}}
+ if(w.res==='stall')return{ok:false,text:`Stuck in the ${typ} phase: the actuator needs ${fmt(Math.abs(w.F))} N, its limit is ${fmt(o.Fmax)} N.`};
+ return{ok:false,text:w.res==='sink'?`Stuck in the ${typ} phase: a wheel sinks past 1.4 r.`:`Stuck in the ${typ} phase: a wheel pair lifts off.`}}
+// ---------- state ----------
+let O=per3(k=>model(P[k])),theta=10*D2R,mode='bal',fixFrac=0.5,show='all',speed=1,t=0,dirty=true;
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+// URL parameters for reproducible stills: ?slope=12&t=3&pause=1&mode=fix&mass=58&show=C
+{const U=new URLSearchParams(location.search),n=q=>U.has(q)&&Number.isFinite(+U.get(q))?+U.get(q):null;
+ if(n('slope')!=null){const v=Math.max(0,Math.min(35,n('slope')));theta=v*D2R;$('th').value=v;$('oTh').textContent=v+'°'}
+ if(n('t')!=null)t=Math.max(0,n('t'));if(U.get('pause')==='1')playing=false;
+ if(U.get('mode')==='fix'){mode='fix';queueMicrotask(()=>press(['mBal','mFix'],'mFix'));$('xr').disabled=false}
+ if(n('mass')!=null){fixFrac=Math.max(0,Math.min(100,n('mass')))/100;$('xr').value=fixFrac*100;$('oXr').textContent=Math.round(fixFrac*100)+' % of rail'}}
+$('play').textContent=playing?'Pause':'Play';
+const NAME={C:'Built rover'},SUBN={C:'21.9 kg'};
+const press=(ids,on)=>ids.forEach(i=>$(i).setAttribute('aria-pressed',i===on));
+$('th').oninput=e=>{theta=+e.target.value*D2R;$('oTh').textContent=e.target.value+'°';dirty=true;evalAll();schedSteep();figs()};
+$('mBal').onclick=()=>{mode='bal';press(['mBal','mFix'],'mBal');$('xr').disabled=true;evalAll();schedSteep();keyfig();drawRail()};
+$('mFix').onclick=()=>{mode='fix';press(['mBal','mFix'],'mFix');$('xr').disabled=false;evalAll();schedSteep();keyfig();drawRail()};
+$('xr').oninput=e=>{fixFrac=+e.target.value/100;$('oXr').textContent=e.target.value+' % of rail';evalAll();schedSteep();keyfig();drawRail()};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('spd').onclick=()=>{speed=speed===1?2:speed===2?0.5:1;$('spd').textContent='Speed '+speed+'×'};
+function applyShow(){for(const k of KS){const on=show==='all'||show===k;$('c'+k).hidden=!on;if(window.R&&R[k])R[k].root.visible=on}}
+for(const k of KS)$('c'+k).innerHTML=`<div class="who"><span class="dot" style="background:var(--${k})"></span>${NAME[k]}<small>${SUBN[k]}</small></div><div class="ph" id="ph${k}"></div>
+<div class="nums"><div><b id="L${k}"></b><span>wheelbase, mm</span></div><div><b id="X${k}"></b><span>mass on rail, mm</span></div><div><b id="Q${k}"></b><span>N<sub>F</sub>/N<sub>R</sub></span></div></div>
+<div class="bar"><span><span class="dot" style="background:var(--F)"></span> Front</span><div class="t"><div id="bF${k}" style="background:var(--F)"></div><em></em><i id="dF${k}"></i></div><output id="oF${k}"></output></div>
+<div class="bar"><span><span class="dot" style="background:var(--R)"></span> Rear</span><div class="t"><div id="bR${k}" style="background:var(--R)"></div><em></em><i id="dR${k}"></i></div><output id="oR${k}"></output></div>
+<div class="out" id="u${k}"></div><div class="state" id="s${k}"></div>`;
+// ---------- PPL kinematics ----------
+const TL=24;
+function kin(o,tt){const k=Math.floor(tt/o.Tp),s=tt/o.Tp-k,sm=(1-Math.cos(Math.PI*s))/2,x0=Math.floor(k/2)*o.S;
+ if(k%2===0){const L=o.Lmax-o.S*sm,xF=x0+o.Lmax;return{k,L,xR:xF-L,xF}}const L=o.Lmin+o.S*sm,xR=x0+o.S;return{k,L,xR,xF:xR+L}}
+function xmAt(o,L,th){return mode==='bal'?Math.min(o.railHi,Math.max(o.railLo,xmStar(o,L,th))):o.railLo+fixFrac*o.railLen}
+function live(k,tt){const o=O[k],q=traj(o,OUT[k],tt),xm=xmAt(o,q.L,theta),l=loads(o,xm,q.L,theta);
+ return{...q,xm,...l,zF:sink(o,l.NF/2,q.typ==='C'?0:SLIP),zR:sink(o,l.NR/2,q.typ==='C'?SLIP:0)}}
+// ---------- parameter tables ----------
+function buildTables(){
+ $('pt').innerHTML=PK.map(([k,l,u])=>`<tr><td>${l}</td><td class="n"><input id="pC-${k}" inputmode="decimal" data-s="C" data-k="${k}" value="${esc(P.C[k])}"></td><td class="unit">${u}</td></tr>`).join('');
+ $('st').innerHTML=SK.map(([k,l,u])=>`<tr><td>${l}</td><td class="n"><input id="s-${k}" inputmode="decimal" data-k="${k}" value="${esc(soil[k])}"></td><td class="unit">${u}</td></tr>`).join('');
+ marks()}
+function marks(){for(const s of KS)for(const[k]of PK){const el=$('p'+s+'-'+k);el.classList.toggle('chg',+P[s][k]!==PRE[s][k])}
+ for(const[k]of SK)$('s-'+k).classList.toggle('chg',+soil[k]!==SOILS[soilBase][k]);soilUI()}
+let rb=0;const later=()=>{clearTimeout(rb);rb=setTimeout(()=>{rebuild();save()},150)};
+$('pt').addEventListener('input',e=>{const el=e.target,s=el.dataset.s,k=el.dataset.k,v=parseFloat(el.value.replace(',','.').replace('−','-'));
+ const trial={...P[s],[k]:v},err=valid(trial);el.classList.toggle('err',err.length>0);if(err.length)return;P[s]=trial;later()});
+$('st').addEventListener('input',e=>{const el=e.target,k=el.dataset.k,v=parseFloat(el.value.replace(',','.'));const bad=!(v>=0)||(['kc','kphi','n','K','rho'].includes(k)&&!(v>0));
+ el.classList.toggle('err',bad);if(bad)return;soil[k]=v;soilName=Object.keys(SOILS).find(q=>SK.every(([j])=>+soil[j]===SOILS[q][j]))||'custom';marks();later()});
+function soilUI(){const sel=$('soilSel'),cu=sel.querySelector('option[value=custom]');cu.hidden=soilName!=='custom';cu.disabled=soilName!=='custom';cu.textContent='Custom, edited from '+SOIL_LABEL[soilBase];sel.value=soilName;
+ const src=SOILS[soilBase]._src||'',kn=SOILS[soilBase]._K;$('soilSrc').textContent=(soilName==='custom'?'Edited. Base: ':'Source: ')+src+' a₀, a₁, λ, K and the density are the simulator\'s nominal values.';$('soilReset').disabled=soilName!=='custom'}
+$('soilSel').onchange=e=>{const k=e.target.value;if(!SOILS[k])return;soil=soilVals(k);soilName=soilBase=k;buildTables();rebuild();save()};
+$('soilReset').onclick=()=>{soil=soilVals(soilBase);soilName=soilBase;buildTables();rebuild();save()};
+$('rsC').onclick=()=>{P.C=clone(PRE.C);buildTables();rebuild();save()};
+// JSON
+const cur=()=>JSON.stringify({rover:P.C,soil},null,1);
+$('jShow').onclick=()=>{$('json').value=cur();$('jMsg').textContent='Current parameters shown.'};
+$('jCopy').onclick=async()=>{const tx=$('json').value||cur();$('json').value=tx;try{await navigator.clipboard.writeText(tx);$('jMsg').textContent='Copied.'}catch(e){$('json').select();$('jMsg').textContent='Copying was refused here: the text is selected, press Ctrl+C.'}};
+function applyJSON(tx){let o;try{o=JSON.parse(tx)}catch(e){$('jMsg').textContent='Not valid JSON: '+e.message;return}
+ if(!o||typeof o!=='object'){$('jMsg').textContent='Expected a JSON object.';return}
+ const pick=(src,keys)=>{const r={};for(const[k]of keys)if(k in src&&Number.isFinite(+src[k]))r[k]=+src[k];return r};
+ const done=[],errs=[];
+ const setP=(s,src)=>{const t={...P[s],...pick(src,PK)},e=valid(t);if(e.length)errs.push(NAME[s]+': '+[...new Set(e)].join(', '));else{P[s]=t;done.push(NAME[s])}};
+ if(o.rover||o.soil){if(o.rover)setP('C',o.rover);if(o.soil){Object.assign(soil,pick(o.soil,SK));soilName=Object.keys(SOILS).find(q=>SK.every(([j])=>+soil[j]===SOILS[q][j]))||'custom';done.push('soil')}}
+ else setP('C',o);
+ buildTables();rebuild();save();
+ $('jMsg').textContent=(done.length?'Applied: '+done.join(', ')+'. ':'')+(errs.length?'Rejected (invalid values): '+errs.join('; '):'')}
+$('jApply').onclick=()=>applyJSON($('json').value);
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(tx=>{$('json').value=tx;applyJSON(tx)})};
+// ---------- key figures ----------
+function keyfig(){const rows=[],th=theta;
+ const per=k=>{const o=O[k],Wh=o.W*Math.cos(th)/4,z=sink(o,Wh),dp=z==null?NaN:wheel(z,SLIP,o,soil).DP-moveRes(o,z)/2;
+  return{Wh,z,dp,W6:d6Load(o),share:2*d6Load(o)/(o.W*Math.cos(th)),zr:z==null?NaN:z/o.r,d6:z==null?NaN:z/(o.r/3),h:o.h,auth:o.mm*o.railLen/o.M,eqMax:limEq(o,o.Lmax),eqMin:limEq(o,o.Lmin)}};
+ const V=per3(per),row=(l,f)=>[l,...KS.map(k=>f(V[k],k))],zs=v=>v==null?'deeper than 1.4 r':fmt(v*1000)+' mm';
+ const R=[row('Load per wheel, equal loads',v=>fmt(v.Wh,1)+' N'),row('Sinkage z',v=>zs(v.z)),row('z / r',v=>fmt(v.zr,2)),row('z relative to D/6',v=>fmt(v.d6,1)+'×'),row('<b>D/6 load limit</b>: load per wheel at D/6, and the share of the normal load one pair may carry',v=>'<b>'+fmt(v.W6,1)+' N</b> · '+(v.share>=1?'whole rover':fmt(v.share*100)+' %')),
+  row('Drawbar pull per wheel, slip 0.15 (rolling)',v=>fmt(v.dp,1)+' N'),row('Total CoG height h',v=>fmt(v.h*1000)+' mm'),row('CoG authority m<sub>m</sub>R/M',v=>fmt(v.auth*1000)+' mm'),
+  row('Equal loads possible up to, L max',v=>fmt(v.eqMax,1)+'°'),row('Equal loads possible up to, L min',v=>fmt(v.eqMin,1)+'°')];
+ const svv=v=>Number.isNaN(v)?'computing…':v>=45?'≥ 45°':v===0?'fails on level ground':fmt(v,1)+'°',sv=k=>svv(STEEP[k]);
+ const an=k=>fmt(Math.max(OUT[k].C.ratio,OUT[k].E.ratio)*100)+' %',ac=k=>fmt(Math.max(Math.abs(OUT[k].C.F),Math.abs(OUT[k].E.F)))+' of '+fmt(O[k].Fmax)+' N';
+ const hold=k=>{const o=O[k],Wh=o.W*Math.cos(th)/4,z=sink(o,Wh,0);if(z==null)return'—';const A=o.b*o.r*Math.acos(Math.max(-1,Math.min(1,1-z/o.r)));return fmt(Wh*Math.tan(soil.phi*D2R),1)+' + '+fmt(kBull*bull(o,z),1)+' + '+fmt(A*soil.c,1)+' N'};
+ R.unshift(row('<b>Steepest slope it climbs</b> (PPL, quasi-static check)',(v,k)=>'<b>'+sv(k)+'</b>'),row('Steepest slope, wheel driving only (L max, mass centred)',(v,k)=>svv(WD[k])),row('Anchor demand / holding capacity, worst point',(v,k)=>an(k)),row('Anchor hold per wheel, equal loads: friction + bulldozing + cohesion',(v,k)=>hold(k)),row('Actuator force needed, worst point',(v,k)=>ac(k)));
+ const fv=f=>KS.map(k=>f(V[k],k)),no=()=>KS.map(()=>0);
+ const fl=[fv((v,k)=>STEEP[k]===0),fv((v,k)=>WD[k]===0),fv((v,k)=>Math.max(OUT[k].C.ratio,OUT[k].E.ratio)>1),no(),fv((v,k)=>OUT[k].C.res==='stall'||OUT[k].E.res==='stall'),
+  no(),fv(v=>v.z==null),no(),fv(v=>v.d6>1),no(),fv(v=>v.dp<0)];
+ const bad=(i,j)=>fl[i]&&fl[i][j];
+ $('kf').innerHTML='<thead><tr><th>At '+fmt(th/D2R,1)+'° slope</th>'+KS.map(k=>`<th class="n"><span class="dot" style="background:var(--${k})"></span> ${NAME[k]}</th>`).join('')+'</tr></thead><tbody>'+
+  R.map((r,i)=>`<tr><td>${r[0]}</td>`+KS.map((k,j)=>`<td class="n${bad(i,j)?' bad':''}">${r[j+1]}</td>`).join('')+'</tr>').join('')+'</tbody>';
+ const c=V.C;$('sinkLede').textContent=c.z!=null?`On the current ${fmt(th/D2R,1)}° slope a wheel at its static load sinks ${fmt(c.z*1000)} mm, ${fmt(c.z/(2*O.C.r)*6,2)} × D/6.`:'On the current slope the wheel finds no equilibrium within 1.4 r in this soil.';
+ return V}
+// ---------- SVG figures ----------
+// in figure mode with ?show=, the sinkage panels show only that rover as well
+const figKS=()=>document.body.classList.contains('figmode')&&show!=='all'?[show]:KS;
+function drawX(){const s=$('sx'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const th=theta,ks=figKS();
+ const d=ks.map(k=>{const o=O[k],Wh=o.W*Math.cos(th)/4,z=sink(o,Wh);return{k,o,Wh,z,zd:z==null?1.4*o.r:z}});
+ const Dm=Math.max(...d.map(e=>2*e.o.r)),deep=Math.max(...d.map(e=>Math.max(e.zd,e.o.r/3)));
+ const NW=ks.length,y0=H*0.6,sc=Math.min((W/NW-64)/Dm,(y0-66)/Dm,(H-y0-36)/(deep*1.1)),yl=y0+deep*sc+22;
+ let out=`<rect x="0" y="${y0}" width="${W}" height="${H-y0}" class="s-sand"/>`;
+ d.forEach((e,i)=>{const cx=W*(i+0.5)/NW,rr=e.o.r*sc,cy=y0-(e.o.r-e.zd)*sc,col=`var(--${e.k})`,fail=e.z==null;
+  out+=`<circle cx="${cx}" cy="${cy}" r="${rr}" class="s-wh"/><circle cx="${cx}" cy="${cy}" r="${rr*0.45}" fill="${col}" style="fill:${col}"/>`;
+  out+=`<rect x="${cx-rr-12}" y="${y0}" width="${2*rr+24}" height="${H-y0}" class="s-sand" opacity=".82"/>`;
+  out+=`<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="${fail?'#e03131':'#2b2f36'}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  const y6=y0+e.o.r/3*sc;out+=`<line x1="${cx-rr-16}" x2="${cx+rr+16}" y1="${y6}" y2="${y6}" stroke="#2b2f36" stroke-dasharray="6 4" opacity=".7"/>`;
+  const ax=cx+rr+16,yz=y0+e.zd*sc;out+=`<line x1="${ax}" x2="${ax}" y1="${y0}" y2="${yz}" stroke="${fail?'#e03131':'currentColor'}" style="stroke:${fail?'#e03131':'var(--ink)'}" stroke-width="2"/><line x1="${ax-5}" x2="${ax+5}" y1="${yz}" y2="${yz}" style="stroke:var(--ink)" stroke-width="2"/>`;
+  out+=`<text x="${cx}" y="${yl}" text-anchor="middle" ${fail?'style="fill:#e03131;font-weight:600"':''}>${fail?'&gt; 1.4 r':'z '+fmt(e.z*1000)+' mm'}</text>`;
+  out+=`<text x="${cx}" y="22" text-anchor="middle" style="font-weight:700;fill:${col}">${NAME[e.k]}</text><text x="${cx}" y="40" text-anchor="middle" class="mu">D ${fmt(2*e.o.r*1000)} · b ${fmt(e.o.b*1000)} mm</text><text x="${cx}" y="57" text-anchor="middle" class="mu">${fmt(e.Wh,1)} N per wheel</text>`});
+ s.innerHTML=out}
+const nice=(mx,n)=>{const st=Math.pow(10,Math.floor(Math.log10(mx/n))),c=[1,2,2.5,5,10].map(m=>m*st).find(v=>mx/v<=n)||10*st;return c};
+function drawC(){const s=$('sc'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const th=theta,small=W<520;
+ const nom=k=>O[k].W*Math.cos(th)/4,ks=figKS();const Xmax=Math.max(...ks.map(nom),10)*1.35;
+ const curves=ks.map(k=>{const o=O[k],pts=[];for(let i=1;i<=70;i++){const z=1.4*o.r*i/70,w=wheel(z,SLIP,o,soil).W;if(w>Xmax*1.02)break;pts.push([w,z])}return{k,o,pts}});
+ const Ymax=Math.max(...curves.map(c=>Math.max(c.pts.length?c.pts[c.pts.length-1][1]:0,c.o.r/3)))*1.08;
+ const ml=48,mr=small?14:56,mt=14,mb=40,X=v=>ml+v/Xmax*(W-ml-mr),Y=v=>H-mb-v/Ymax*(H-mt-mb);
+ const xs=nice(Xmax,small?4:6),ys=nice(Ymax*1000,5);let o='';
+ for(let v=0;v<=Xmax+1e-9;v+=xs)o+=`<line x1="${X(v)}" x2="${X(v)}" y1="${mt}" y2="${H-mb}" class="s-ax"/><text x="${X(v)}" y="${H-mb+18}" text-anchor="middle" class="mu">${+v.toFixed(1)}</text>`;
+ for(let v=0;v<=Ymax*1000+1e-9;v+=ys)o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v/1000)}" y2="${Y(v/1000)}" class="s-ax"/><text x="${ml-6}" y="${Y(v/1000)+4}" text-anchor="end" class="mu">${fmt(v)}</text>`;
+ o+=`<text x="${(ml+W-mr)/2}" y="${H-6}" text-anchor="middle" class="mu">Load per wheel (N)</text><text x="12" y="${mt+4}" class="mu" transform="rotate(-90 12 ${mt+4})" text-anchor="end">Sinkage (mm)</text>`;
+ curves.forEach(c=>{const col=`var(--${c.k})`,y6=Y(c.o.r/3);
+  o+=`<line x1="${ml}" x2="${W-mr}" y1="${y6}" y2="${y6}" style="stroke:${col}" stroke-dasharray="6 4" opacity=".8"/>`;if(!small)o+=`<text x="${W-mr+4}" y="${y6+4}" style="fill:${col}">D/6</text>`;
+  o+=`<polyline fill="none" style="stroke:${col}" stroke-width="2.5" points="${[[0,0],...c.pts].map(p=>X(p[0])+','+Y(p[1])).join(' ')}"/>`;
+  const Wn=nom(c.k),z=sink(c.o,Wn);if(z!=null&&Wn<=Xmax)o+=`<circle cx="${X(Wn)}" cy="${Y(z)}" r="6" style="fill:${col}" stroke="white" stroke-width="2"/>`;
+  else if(z==null)o+=`<text x="${X(Math.min(Wn,Xmax))-4}" y="${mt+14}" text-anchor="end" style="fill:#e03131;font-weight:600">${NAME[c.k]}: no equilibrium</text>`});
+ s.innerHTML=o}
+function figs(){keyfig();drawX();drawC()}
+const roF=new ResizeObserver(()=>{drawX();drawC()});roF.observe($('fx'));roF.observe($('fc'));
+buildTables();evalAll();schedSteep();figs();
+// ---------- 3D ----------
+let R=null;window.R=null;
+function rebuild(){O=per3(k=>model(P[k]));evalAll();schedSteep();if(R)R.rebuild();marks();dirty=true;figs()}
+if(!window.THREE||!THREE.OrbitControls){$('msg').textContent='The 3D library did not load. The figures and tables below still work; reload to try the 3D view again.';figs();applyShow()}
+else{
+$('msg').remove();
+const fig=$('fig3'),RD=new THREE.WebGLRenderer({antialias:true,alpha:true});
+RD.setPixelRatio(Math.min(devicePixelRatio,2));RD.shadowMap.enabled=true;RD.shadowMap.type=THREE.PCFSoftShadowMap;fig.prepend(RD.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,0.01,40);
+const ctl=new THREE.OrbitControls(cam,RD.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.495;ctl.minDistance=0.3;ctl.maxDistance=6;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a7a60,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.85);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-1.1,right:1.1,top:1.1,bottom:-1.1,near:0.1,far:7});scene.add(sun,sun.target);
+const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');cx.fillStyle='#d9c7a2';cx.fillRect(0,0,256,256);
+for(let i=0;i<9000;i++){const v=150+Math.random()*90|0;cx.fillStyle=`rgba(${v},${v*0.88|0},${v*0.68|0},.5)`;cx.fillRect(Math.random()*256,Math.random()*256,1.4,1.4)}
+const tex=new THREE.CanvasTexture(cv);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(14,9);
+const hinge=new THREE.Group();hinge.position.x=-0.6;scene.add(hinge);const slope=new THREE.Group();slope.position.x=0.6;hinge.add(slope);
+const bed=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.2,1.8),new THREE.MeshStandardMaterial({map:tex,roughness:1}));bed.position.set(0.8,-0.1,0);bed.receiveShadow=true;slope.add(bed);
+const wallM=new THREE.MeshStandardMaterial({color:0x9aa3ad,roughness:.6,transparent:true,opacity:.3});
+for(const z of[-0.91,0.91]){const w=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.3,0.02),wallM);w.position.set(0.8,-0.05,z);slope.add(w)}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.ShadowMaterial({opacity:.12}));floor.rotation.x=-Math.PI/2;floor.position.y=-0.21;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(5,25,0x8890a0,0x8890a0);grid.material.transparent=true;grid.material.opacity=.25;grid.position.y=-0.209;scene.add(grid);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:.15});
+const MT={F:mat(0x1f6feb),R:mat(0xf08c00),dark:mat(0x2b2f36),al:mat(0xb8bec7),mass:mat(0x7048e8),A:mat(0x4f5d75),B:mat(0xd6336c),C:mat(0x0b7285)};
+const box=(w,hh,d,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m);o.castShadow=o.receiveShadow=true;return o};
+const cyl=(r,l,m,seg=16)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg),m);o.castShadow=true;return o};
+const LANE={C:0};
+function buildRover(k){const o=O[k],root=new THREE.Group();root.position.z=LANE[k];slope.add(root);
+ const r=o.r,bw=o.b,tr=o.track,hB=o.hB,mount=o.hM-0.028;
+ const pair=(rim,tm)=>{const p=new THREE.Group(),ws=[];for(const z of[-1,1]){const w=new THREE.Group(),ty=cyl(r,bw,tm,40);ty.rotation.x=Math.PI/2;w.add(ty);
+   const hub=cyl(r*0.45,bw+0.004,rim,24);hub.rotation.x=Math.PI/2;w.add(hub);
+   for(let i=0;i<12;i++){const gr=box(0.006,0.008,bw,MT.dark),a=i/12*Math.PI*2;gr.position.set(Math.cos(a)*r,Math.sin(a)*r,0);gr.rotation.z=a;w.add(gr)}
+   w.add(box(r*1.6,0.008,bw+0.006,rim));w.position.set(0,r,z*(tr/2+bw/2));p.add(w);ws.push(w)}
+  const ax=cyl(0.008,tr,MT.al,12);ax.rotation.x=Math.PI/2;ax.position.y=r;p.add(ax);return{p,ws}};
+ const rear=new THREE.Group(),front=new THREE.Group();root.add(rear,front);
+ const tR=mat(0x2b2f36),tF=mat(0x2b2f36),RP=pair(MT.R,tR),FP=pair(MT.F,tF);rear.add(RP.p);front.add(FP.p);
+ const bx0=-0.25*o.Lmin,bx1=o.Lmin-0.085,bh=0.62*hB,by=0.81*hB,bwid=Math.max(tr-bw-0.03,0.05);
+ const body=box(bx1-bx0,bh,bwid,MT.al);body.position.set((bx0+bx1)/2,by,0);rear.add(body);
+ const lid=box(bx1-bx0-0.02,0.012,bwid-0.02,MT[k]);lid.position.set((bx0+bx1)/2,by+bh/2+0.006,0);rear.add(lid);
+ const top=by+bh/2;if(mount>top+0.005)for(const x of[bx0+0.015,bx1-0.015])for(const z of[-0.05,0.05]){const p=box(0.012,mount-top,0.012,MT.al);p.position.set(x,(mount+top)/2,z);rear.add(p)}
+ const rail=box(o.railLen+0.023,0.012,0.04,MT.dark);rail.position.set(o.railLo+o.railLen/2,mount-0.006,0);rear.add(rail);
+ for(const x of[o.railLo,o.railHi]){const s=box(0.01,0.02,0.05,MT.al);s.position.set(x,mount+0.01,0);rear.add(s)}
+ const ty=0.67*hB,tO=cyl(0.014,0.05,MT.al);tO.rotation.z=Math.PI/2;tO.position.set(bx1+0.025,ty,0);rear.add(tO);
+ const tI=cyl(0.009,1,MT.dark);tI.rotation.z=Math.PI/2;root.add(tI);
+ const fb=box(0.07,0.45*hB,Math.max(bwid-0.02,0.05),MT.F);fb.position.set(0,ty,0);front.add(fb);
+ const sc=Math.cbrt(o.mm/5),mass=box(0.08*sc,0.056,0.07*sc,MT.mass);rear.add(mass);
+ const zz=tr/2+bw+0.05;
+ const cog=new THREE.Group();root.add(cog);cog.add(new THREE.Mesh(new THREE.SphereGeometry(0.018,24,16),new THREE.MeshBasicMaterial({color:0x16181d})));
+ cog.add(new THREE.Mesh(new THREE.TorusGeometry(0.026,0.004,8,32),new THREE.MeshBasicMaterial({color:0xffffff})));
+ const plG=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const pl=new THREE.Line(plG,new THREE.LineDashedMaterial({color:0x16181d,dashSize:0.015,gapSize:0.01}));root.add(pl);
+ const hit=new THREE.Mesh(new THREE.RingGeometry(0.012,0.022,32),new THREE.MeshBasicMaterial({color:0x16181d,side:THREE.DoubleSide}));hit.rotation.x=-Math.PI/2;root.add(hit);
+ const sup=new THREE.Mesh(new THREE.PlaneGeometry(1,0.012),new THREE.MeshBasicMaterial({color:0x16181d,transparent:true,opacity:.35,side:THREE.DoubleSide}));sup.rotation.x=-Math.PI/2;root.add(sup);
+ const up=new THREE.Vector3(0,1,0),aF=new THREE.ArrowHelper(up,new THREE.Vector3(),0.2,0x1f6feb,0.04,0.025),aR=new THREE.ArrowHelper(up,new THREE.Vector3(),0.2,0xf08c00,0.04,0.025),aG=new THREE.ArrowHelper(up,new THREE.Vector3(),0.2,0x16181d,0.035,0.022);root.add(aF,aR,aG);
+ const rutM=new THREE.MeshBasicMaterial({color:0x5e4b2c,transparent:true,opacity:.4}),ruts=[];
+ for(const z of[-1,1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),rutM);m.rotation.x=-Math.PI/2;m.position.set(0,0.0015,z*(tr/2+bw/2));m.scale.set(0.001,bw,1);root.add(m);ruts.push(m)}
+ const prM=new THREE.MeshBasicMaterial({color:0x4a3a20,transparent:true,opacity:.5}),prints=[],NP=Math.ceil(TL/o.Tp)+1;
+ for(let i=0;i<NP*2;i++){const p=new THREE.Mesh(new THREE.CircleGeometry(1,24),prM);p.rotation.x=-Math.PI/2;p.position.y=0.002;p.visible=false;root.add(p);prints.push(p)}
+ return{k,root,rear,front,RP,FP,tR,tF,tI,tx:bx1+0.005,ty,mass,cog,pl,plG,hit,sup,aF,aR,aG,zz,ruts,rutM,prints,lastK:-1}}
+function dispose(rv){slope.remove(rv.root);rv.root.traverse(m=>{if(m.geometry)m.geometry.dispose()})}
+R={...per3(buildRover),rebuild(){for(const k of KS){dispose(R[k]);R[k]=buildRover(k)}applyShow()}};window.R=R;applyShow();
+const tgt=new THREE.Vector3(),wp=new THREE.Vector3(),lastT=new THREE.Vector3(),sm=new THREE.Vector3();let first=true;
+const resetView=()=>{ctl.target.copy(sm);cam.position.copy(sm).add(new THREE.Vector3(0.42,0.42,1.0));ctl.update()};
+$('view').onclick=resetView;
+const ro=new ResizeObserver(()=>{const w=fig.clientWidth,hh=fig.clientHeight;RD.setSize(w,hh,false);cam.aspect=w/hh;cam.updateProjectionMatrix()});ro.observe(fig);
+const proj=(v,el,on)=>{const p=v.clone().project(cam);el.hidden=!on||p.z>1;el.style.left=((p.x+1)/2*fig.clientWidth)+'px';el.style.top=((1-p.y)/2*fig.clientHeight)+'px'};
+const down=new THREE.Vector3();let prev=performance.now(),uiT=0;
+function upd(rv,o,q){const r=o.r,zF=q.zF==null?1.4*r:q.zF,zR=q.zR==null?1.4*r:q.zR;
+ rv.rear.position.set(q.xR,-zR,0);rv.front.position.set(q.xF,-zF,0);
+ rv.RP.ws.forEach(w=>w.rotation.z=-q.rR/r);rv.FP.ws.forEach(w=>w.rotation.z=-q.rF/r);
+ const inF=q.fail&&q.typ===q.fail,front=q.typ==='C',redF=inF&&(q.res==='tip'||(q.res==='slide'?front:!front)),redR=inF&&(q.res==='tip'||(q.res==='slide'?!front:front));
+ rv.tF.color.set(redF?0xe03131:0x2b2f36);rv.tR.color.set(redR?0xe03131:0x2b2f36);
+ const x0=q.xR+rv.tx,x1=q.xF-0.035;rv.tI.scale.y=Math.max(x1-x0,0.005);rv.tI.position.set((x0+x1)/2,rv.ty-(zF+zR)/2,0);
+ rv.mass.position.set(q.xm,o.hM,0);
+ rv.cog.position.set(q.xR+q.xc,o.h-zR,rv.zz);const xh=q.xc-o.h*Math.tan(theta);
+ const pa=rv.plG.attributes.position;pa.setXYZ(0,q.xR+q.xc,o.h-zR,rv.zz);pa.setXYZ(1,q.xR+xh,0.003,rv.zz);pa.needsUpdate=true;rv.pl.computeLineDistances();
+ const ok=q.NF>=o.Nmin&&q.NR>=o.Nmin;rv.hit.position.set(q.xR+xh,0.004,rv.zz);rv.hit.material.color.set(ok?0x16181d:0xe03131);
+ rv.sup.scale.x=q.L;rv.sup.position.set(q.xR+q.L/2,0.003,rv.zz);
+ const al=N=>0.04+Math.max(N,0)/o.W*0.45;
+ rv.aF.position.set(q.xF,0,rv.zz);rv.aF.setLength(al(q.NF),0.04,0.025);rv.aF.visible=q.NF>0;
+ rv.aR.position.set(q.xR,0,rv.zz);rv.aR.setLength(al(q.NR),0.04,0.025);rv.aR.visible=q.NR>0;
+ rv.aG.position.copy(rv.cog.position);rv.aG.setDirection(down.set(-Math.sin(theta),-Math.cos(theta),0));rv.aG.setLength(0.16,0.035,0.022);
+ const zm=Math.max(zF,zR);rv.rutM.opacity=0.12+0.6*Math.min(zm/(0.6*r),1);
+ rv.ruts.forEach(m=>{m.scale.x=q.xmax+r*0.2;m.position.x=q.xmax/2;m.scale.y=o.b*(1+Math.min(zm/r,1)*0.4)});
+ rv.prints.forEach((p,i)=>{const e=q.prints[i>>1];p.visible=!!e;if(e){const zz=e[2]?zF:zR,ch=Math.sqrt(Math.max(2*r*zz-zz*zz,0))||0.01;
+  p.scale.set((e[1]-e[0])/2+ch,o.b/2*1.15,1);p.position.x=(e[0]+e[1])/2;p.position.z=(i%2?1:-1)*(o.track/2+o.b/2)}});
+ return ok}
+function card(k,o,q,ok){const kk=q.k%4,an=q.stuck?(kk%2===0?'stuck, rear wheels spin':'stuck, front wheels spin'):kk%2===0?'front pair anchored, rear drives':'rear pair anchored, front drives';
+ $('ph'+k).textContent=`Phase ${kk+1} of 4 · ${kk%2===0?'contract':'extend'} · ${an}`;
+ const v=verdict(k),u=$('u'+k);u.textContent=v.text;u.className='out'+(v.ok?'':' bad');
+ $('L'+k).textContent=fmt(q.L*1000);$('X'+k).textContent=fmt((q.xm-o.railLo)*1000);$('Q'+k).textContent=q.NR>0&&q.NF>=0?fmt(q.NF/q.NR,2):'—';
+ const zt=z=>z==null?'> 1.4 r':fmt(z*1000)+' mm';
+ for(const[s,N,z]of[['F',q.NF,q.zF],['R',q.NR,q.zR]]){$('b'+s+k).style.width=Math.max(0,Math.min(100,N/o.W*100))+'%';$('o'+s+k).textContent=fmt(N)+' N · z '+zt(z);const d=$('d'+s+k),lim=2*d6Load(o)/o.W*100;d.hidden=!(lim<100);d.style.left=lim+'%';$('o'+s+k).classList.toggle('bad',z==null||z>o.r/3)}
+ const want=xmStar(o,q.L,theta);let s=q.NF<0?'Front lifts off: tips backwards.':q.NF<o.Nmin?'Front load below N_min.':q.NR<o.Nmin?'Rear load below N_min.':'Both pairs carry at least N_min.';
+ if(mode==='bal'&&want>o.railHi+1e-6)s+=` Set point ${fmt((want-o.railHi)*1000)} mm past the rail end.`;
+ const el=$('s'+k);el.textContent=s;el.className='state'+(ok?'':' bad')}
+function frame(now){const dt=Math.max(0,Math.min((now-prev)/1000,0.1));prev=now;
+ if(playing){t+=dt*speed;if(t>=TL){t=0;for(const k of KS)R[k].lastK=-1}}
+ hinge.rotation.z=theta;const vis=show==='all'?KS:[show];tgt.set(0,0,0);const Q={};
+ for(const k of KS){const o=O[k],q=live(k,t);Q[k]=q;q.ok=upd(R[k],o,q);if(vis.includes(k))tgt.add(wp.set(q.xR+q.L/2,0.18,LANE[k]))}
+ tgt.multiplyScalar(1/vis.length);slope.localToWorld(tgt);
+ if(first){sm.copy(tgt);resetView();lastT.copy(sm);first=false}else{sm.lerp(tgt,1-Math.exp(-dt*3));const d=sm.clone().sub(lastT);ctl.target.add(d);cam.position.add(d);lastT.copy(sm)}
+ sun.position.set(sm.x+1,sm.y+2,sm.z+1.1);sun.target.position.copy(sm);ctl.update();RD.render(scene,cam);
+ for(const k of KS){const o=O[k],q=Q[k];slope.localToWorld(wp.set(q.xR+q.L/2,o.hM+0.12-(q.zR||0),LANE[k]));proj(wp,$('tag'+k),vis.includes(k))}
+ if(now-uiT>90){uiT=now;for(const k of KS)card(k,O[k],Q[k],Q[k].ok)}
+ dirty=false;requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+}</script>
+</body></html>

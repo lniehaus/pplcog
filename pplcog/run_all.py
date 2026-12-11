@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import argparse
 import shutil
 from pathlib import Path
 
 import numpy as np
 
 from . import plotting, report, sweeps
-from .params import Actuator, Rover, Soil, Study
+from .params import DEFAULT_PRESET, PRESET_NAMES, Soil, preset
 
 CODE_DIR = Path(__file__).resolve().parents[1]
 OUT = CODE_DIR / "out"
@@ -16,9 +17,15 @@ DOCS = CODE_DIR / "docs"
 PAPER_FIGS = CODE_DIR.parent / "paper" / "figures"
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rover", choices=PRESET_NAMES, default=DEFAULT_PRESET,
+                    help="parameter preset: the updated rover (default) or the submitted 12 kg estimate")
+    args = ap.parse_args(argv)
+    tag = "" if args.rover == DEFAULT_PRESET else f"_{args.rover}"
     OUT.mkdir(exist_ok=True)
-    rv, soil, act, st = Rover(), Soil(), Actuator(), Study()
+    rv, act, st = preset(args.rover)
+    soil = Soil()
     rng = np.random.default_rng(st.seed)
 
     a = sweeps.fig_a_data(rv, st)
@@ -28,19 +35,20 @@ def main() -> None:
     k = sweeps.key_numbers(rv, act, st, a, b, c, d)
 
     plotting.setup_style()
-    plotting.plot_a(a, OUT / "fig5a")
-    plotting.plot_b(b, OUT / "fig5b")
-    plotting.plot_c(c, OUT / "fig5c", st.theta_ref_deg)
-    plotting.plot_d(d, OUT / "fig5d", rv.with_f(st.f_ref), act.T_phase)
+    plotting.plot_a(a, OUT / f"fig5a{tag}")
+    plotting.plot_b(b, OUT / f"fig5b{tag}")
+    plotting.plot_c(c, OUT / f"fig5c{tag}", st.theta_ref_deg)
+    plotting.plot_d(d, OUT / f"fig5d{tag}", rv.with_f(st.f_ref), act.T_phase)
 
-    (OUT / "params.md").write_text(report.param_table_md(rv, soil, act, st))
-    (OUT / "params.tex").write_text(report.param_table_tex(rv, soil, act, st))
-    DOCS.mkdir(exist_ok=True)
-    (DOCS / "parameters_model_evaluation.md").write_text(report.param_doc_md(rv, soil, act, st))
-    report.write_json(k, OUT / "results.json")
-    (OUT / "model_evaluation_snippet.tex").write_text(report.snippet_tex(k, st))
+    (OUT / f"params{tag}.md").write_text(report.param_table_md(rv, soil, act, st, args.rover))
+    (OUT / f"params{tag}.tex").write_text(report.param_table_tex(rv, soil, act, st, args.rover))
+    if not tag:
+        DOCS.mkdir(exist_ok=True)
+        (DOCS / "parameters_model_evaluation.md").write_text(report.param_doc_md(rv, soil, act, st, args.rover))
+    report.write_json(k, OUT / f"results{tag}.json")
+    (OUT / f"model_evaluation_snippet{tag}.tex").write_text(report.snippet_tex(k, st))
 
-    if PAPER_FIGS.is_dir():
+    if PAPER_FIGS.is_dir() and not tag:
         for p in ("fig5a", "fig5b", "fig5c", "fig5d"):
             shutil.copy(OUT / f"{p}.pdf", PAPER_FIGS / f"{p}.pdf")
 

@@ -3,7 +3,12 @@
 All quantities are SI (m, kg, s, N, Pa, rad) unless a field name says otherwise.
 The source tags are: photo (Fig. 1a of the manuscript, labelled 0/96/192/288 mm rail),
 sibling (published rovers HFI24 / SFI25 of the same laboratory), literature,
-assumed, manuscript (a design choice stated in the paper), study (design of this evaluation).
+assumed, manuscript (a design choice stated in the paper), study (design of this evaluation),
+measured (Qingze He's parameter sheet of the built rover, 2026-11-29, wheel correction 2026-12-04),
+datasheet (component datasheets quoted on that sheet).
+
+Two rover presets exist (PRESETS): "updated", the built rover with the corrected wheels and the default of every entry point
+since 2026-12-09, and "submitted", the estimated 12 kg rover behind the submitted results (full_run9).
 """
 
 from __future__ import annotations
@@ -14,7 +19,7 @@ from typing import Literal, Mapping
 
 import numpy as np
 
-Source = Literal["photo", "sibling", "literature", "assumed", "manuscript", "study"]
+Source = Literal["photo", "sibling", "literature", "assumed", "manuscript", "study", "measured", "datasheet"]
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,28 @@ class Rover:
         return replace(self, f=f)
 
 
+def rover_from_base_cog(base: Rover, m_m: float, xi_base: float, h_base: float, h_mass: float, **kw) -> Rover:
+    """Rover whose chassis CoG is given for the base (chassis plus both wheel pairs, without the movable mass).
+
+    The 3D page (docs/viz) parametrises the rover this way: base CoG height h_base, the movable mass at
+    h_mass on the rail. ``xi_base`` is the body CoG (chassis without the pairs) from the rear contact, as on the
+    page. Rover keeps the body-only height h_body, with the pairs at wheel-centre height r, so
+    m_body h_body + 2 m_pair r = m_b h_base."""
+    rv = replace(base, **kw)
+    rv = replace(rv, f=m_m / rv.M, h_rail=h_mass, xi_body=xi_base)
+    h_body = (rv.m_b * h_base - 2 * rv.m_pair * rv.r) / rv.m_body
+    return replace(rv, h_body=h_body)
+
+
+# Updated rover: parameter sheet of the built rover (2026-11-29) with the wheel correction of 2026-12-04;
+# the "Updated" preset of docs/viz.
+# 21.9 kg, 5 kg movable mass fixed by hand (no rail actuator in the build), r 85 mm, b 60 mm, base CoG 203 mm.
+ROVER_UPDATED = rover_from_base_cog(
+    Rover(), m_m=5.0, xi_base=0.174, h_base=0.203, h_mass=0.31,
+    M=21.9, f_pair=0.12, r=0.085, b=0.060, L_max=0.375, stroke=0.180,
+    rail_on="rear", rail_start=-0.111, rail_len=0.507)
+
+
 @dataclass(frozen=True)
 class Soil:
     k_c: float = 0.99e3        # Bekker cohesive modulus, N/m^(n+1)
@@ -114,6 +141,9 @@ class Actuator:
     mismatch: float = 0.03     # actual body CoG offset relative to nominal, fraction of L (plant mismatch for PI)
 
 
+ACTUATOR_UPDATED = Actuator(T_phase=2.5)   # "Updated" preset of docs/viz; rail actuator values are a proposed design
+
+
 @dataclass(frozen=True)
 class Study:
     f_list: tuple[float, ...] = (0.2, 0.3, 0.4, 0.5)
@@ -133,6 +163,19 @@ class Study:
         "xi_body": (0.26 - 0.03 * 0.52, 0.26 + 0.03 * 0.52),
         "f_pair": (0.08, 0.16),
     })
+
+
+F_MEASURED = round(5.0 / 21.9, 3)   # movable mass fraction of the updated rover, 5 kg of 21.9 kg
+
+# Study of the updated rover: the mass fraction is centred on the measured value, the rail placement is
+# swept +-50 mm around the 3D page's assumption, and the geometric uncertainty is centred on the updated values.
+STUDY_UPDATED = Study(
+    f_list=(0.15, F_MEASURED, 0.3, 0.4), f_ref=F_MEASURED,
+    rail_start_sweep=(ROVER_UPDATED.rail_start - 0.05, ROVER_UPDATED.rail_start, ROVER_UPDATED.rail_start + 0.05),
+    geom_ranges={"h_rail": (0.8 * ROVER_UPDATED.h_rail, 1.2 * ROVER_UPDATED.h_rail),
+                 "xi_body": (ROVER_UPDATED.xi_body - 0.03 * ROVER_UPDATED.L_max,
+                             ROVER_UPDATED.xi_body + 0.03 * ROVER_UPDATED.L_max),
+                 "f_pair": (0.08, 0.16)})
 
 
 # ---------------------------------------------------------------------------
@@ -182,8 +225,54 @@ PROVENANCE: dict[str, Prov] = {
 }
 
 
-def provenance_rows(rv: Rover, soil: Soil, act: Actuator, st: Study) -> list[dict]:
+SHEET = "parameter sheet of the built rover (Q. He, 2026-11-29)"
+
+# Entries that differ for the updated rover. Values the sheet does not define keep the 3D page's
+# assumption (docs/viz) and are marked assumed.
+PROVENANCE_UPDATED: dict[str, Prov] = {
+    "Rover.M": Prov("M", "kg", "measured", SHEET + ": 16.93 kg weighed plus the 5 kg movable mass"),
+    "Rover.f": Prov(r"f = m_m/M", "-", "measured", "5 kg movable mass; set by hand, no rail actuator fitted"),
+    "Rover.f_pair": Prov(r"m_{pair}/M", "-", "assumed", "sheet: integrated chassis, not separated; 3D page value"),
+    "Rover.L_max": Prov(r"L_{max}", "m", "measured", SHEET),
+    "Rover.stroke": Prov(r"L_{max}-L_{min}", "m", "measured", SHEET + ": wheelbase 195 to 375 mm; stroke used in trials not stated"),
+    "Rover.r": Prov("r", "m", "measured", "wheel diameter 170 mm (correction of 2026-12-04)"),
+    "Rover.b": Prov("b", "m", "measured", "wheel width 60 mm (correction of 2026-12-04)"),
+    "Rover.rail_on": Prov("rail frame", "-", "assumed", "chassis and rail fixed to the rear pair; not stated on the sheet"),
+    "Rover.rail_start": Prov(r"\xi_{rail,0}", "m", "assumed", "rail zero 111 mm behind the rear contact (3D page); swept +-50 mm"),
+    "Rover.rail_len": Prov("R", "m", "measured", SHEET + ": 507 mm usable of a 530 mm rail"),
+    "Rover.xi_body": Prov(r"\xi_b", "m", "measured", "from the measured front-load fraction 0.488 at L = 360 mm, pairs at the contacts"),
+    "Rover.h_body": Prov("h_b", "m", "measured", "from the base CoG height 203 mm (inclined weighing, corrected 2026-12-04), pairs at r"),
+    "Rover.h_rail": Prov("h_{rail}", "m", "assumed", "CoG of the movable mass; mounting plane 282 mm measured, 310 mm assumed"),
+    "Actuator.tau": Prov(r"\tau", "s", "assumed", "proposed rail actuator; none fitted"),
+    "Actuator.v_max": Prov("v_{max}", "m/s", "assumed", "proposed rail actuator; none fitted"),
+    "Actuator.a_max": Prov("a_{max}", "m/s^2", "assumed", "proposed rail actuator; none fitted"),
+    "Actuator.T_phase": Prov("T_{phase}", "s", "study", "peak wheelbase rate of the 180 mm stroke below the 115 mm/s no-load speed (datasheet)"),
+    "Study.f_list": Prov("f", "-", "study", "swept around the measured 0.228"),
+}
+
+PRESET_NAMES = ("updated", "submitted")
+DEFAULT_PRESET = "updated"
+
+
+def preset(name: str = DEFAULT_PRESET) -> tuple[Rover, Actuator, Study]:
+    """Rover, actuator, and study of a named preset."""
+    if name == "updated":
+        return ROVER_UPDATED, ACTUATOR_UPDATED, STUDY_UPDATED
+    if name == "submitted":
+        return Rover(), Actuator(), Study()
+    raise ValueError(f"unknown preset {name!r}; choose from {PRESET_NAMES}")
+
+
+def provenance(name: str = DEFAULT_PRESET) -> dict[str, Prov]:
+    """Provenance registry of a named preset."""
+    if name not in PRESET_NAMES:
+        raise ValueError(f"unknown preset {name!r}")
+    return {**PROVENANCE, **PROVENANCE_UPDATED} if name == "updated" else dict(PROVENANCE)
+
+
+def provenance_rows(rv: Rover, soil: Soil, act: Actuator, st: Study, preset_name: str = "submitted") -> list[dict]:
     """Rows for the parameter table, values read from the live dataclass instances."""
+    PROVENANCE = provenance(preset_name)  # noqa: N806 (local registry of the preset)
     rows = []
     for obj, name in ((rv, "Rover"), (soil, "Soil"), (act, "Actuator"), (st, "Study")):
         for fld in fields(obj):

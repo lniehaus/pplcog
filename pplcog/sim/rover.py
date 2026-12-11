@@ -38,13 +38,17 @@ class StepOut:
     s_F: float; s_R: float; om_F: float; om_R: float; T_F: float; T_R: float
     z_F: float; z_R: float; slide_F: float; slide_R: float; psi: float
     P_wheel: float; P_act: float; P_rail: float
+    sink_lim: bool = False   # a wheel load needed more sinkage than the wheel table covers
 
 
-def anchor_capacity(W_half: float, tab: WheelTable, soil: SoilWR, rv: Rover) -> tuple[float, float]:
-    """Holding capacity of an anchored pair (two wheels) and its sinkage."""
+def anchor_capacity(W_half: float, tab: WheelTable, soil: SoilWR, rv: Rover, k_bull: float = 1.0) -> tuple[float, float]:
+    """Holding capacity of an anchored pair (two wheels) and its sinkage.
+
+    k_bull scales the bulldozing term. That term assumes an undisturbed soil wall behind the anchor,
+    whereas a sliding anchor moves back into its own rut, so it may overstate the capacity."""
     z = tab.sinkage(max(W_half, 0.0), 0.0)
     A = rv.b * rv.r * np.arccos(np.clip(1.0 - z / rv.r, -1.0, 1.0))
-    cap = 2.0 * (A * soil.c + max(W_half, 0.0) * np.tan(soil.phi_s) + bulldozing_resistance(z, soil, rv))
+    cap = 2.0 * (A * soil.c + max(W_half, 0.0) * np.tan(soil.phi_s) + k_bull * bulldozing_resistance(z, soil, rv))
     return float(cap), z
 
 
@@ -79,7 +83,7 @@ def step(st: RoverState, xi_m: float, xi_dd: float, theta: float, L_ref: float, 
     for unit, Nc, v, x_u, pref in (("front", NF_c, st.v_F, st.x_F, st.p_F), ("rear", NR_c, st.v_R, st.x_R, st.p_R)):
         W_half = Nc / 2
         if anchor == unit:
-            cap, z = anchor_capacity(W_half, tab, soil, rv)
+            cap, z = anchor_capacity(W_half, tab, soil, rv, p.k_bull)
             m_u = m_F if unit == "front" else m_Rt
             k_s = cap / soil.K
             c_s = 2 * p.zeta_anchor * np.sqrt(k_s * m_u)
@@ -87,7 +91,8 @@ def step(st: RoverState, xi_m: float, xi_dd: float, theta: float, L_ref: float, 
             H0 = -k_s * (x_u - pref)
             dHdv = -(k_s * dt + c_s)
             forces[unit] = (H0, dHdv, cap, k_s)
-            out[unit] = dict(s=slip(v, 0.0, rv.r, p.v_eps), om=0.0, T=0.0, z=z)
+            out[unit] = dict(s=slip(v, 0.0, rv.r, p.v_eps), om=0.0, T=0.0, z=z,
+                             lim=tab.at_limit(max(W_half, 0.0), 0.0))
         else:
             om = om_ref
             s = slip(v, om, rv.r, p.v_eps)
@@ -105,8 +110,17 @@ def step(st: RoverState, xi_m: float, xi_dd: float, theta: float, L_ref: float, 
                 dHdv = 0.0
             else:
                 dHdv = -2.0 * dDP / rw if rw >= v else -2.0 * dDP * rw / max(v, p.v_eps) ** 2
-            forces[unit] = (2.0 * DP, min(dHdv, 0.0), None, None)
-            out[unit] = dict(s=s, om=om, T=T, z=z)
+            H0, dHdv = 2.0 * DP, min(dHdv, 0.0)
+            if p.bull_on_motion and p.k_bull > 0.0:
+                # bulldozing resistance of the moving pair, opposing its motion; linearised about v so that
+                # the semi-implicit update stays stable near rest
+                Rb = 2.0 * p.k_bull * float(bulldozing_resistance(z, soil, rv))
+                th = np.tanh(v / p.v_bull)
+                fp = -Rb / p.v_bull * (1.0 - th * th)
+                H0 += -Rb * th - fp * v
+                dHdv += fp
+            forces[unit] = (H0, dHdv, None, None)
+            out[unit] = dict(s=s, om=om, T=T, z=z, lim=tab.at_limit(W_half, s))
 
     # velocity updates (each unit separately; coupling through F_act is explicit)
     def solve(m, v, F_ext, H0, dHdv):
@@ -155,4 +169,4 @@ def step(st: RoverState, xi_m: float, xi_dd: float, theta: float, L_ref: float, 
     P_act = max(F_act * (vF_new - vR_new), 0.0)
     return StepOut(N_F, N_R, H_F, H_R, F_act, out["front"]["s"], out["rear"]["s"], out["front"]["om"],
                    out["rear"]["om"], out["front"]["T"], out["rear"]["T"], st.z_F, st.z_R, slide_F, slide_R,
-                   psi, P_wheel, P_act, 0.0)
+                   psi, P_wheel, P_act, 0.0, bool(out["front"]["lim"] or out["rear"]["lim"]))

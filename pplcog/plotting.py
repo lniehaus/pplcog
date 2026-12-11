@@ -17,7 +17,12 @@ from matplotlib.patches import Patch
 import numpy as np
 
 # validated categorical palette (light surface), fixed order
-F_COLOURS = {0.2: "#2a78d6", 0.3: "#eb6834", 0.4: "#1baf7a", 0.5: "#eda100"}
+F_PALETTE = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")   # mass fractions in the order of Study.f_list
+
+
+def f_colour(f, f_list) -> str:
+    """Colour of a mass fraction by its position in the study's list (the submitted 0.2 to 0.5 keep their colours)."""
+    return F_PALETTE[list(f_list).index(f) % len(F_PALETTE)]
 CTRL_COLOURS = {"ff": "#2a78d6", "ff_pi_after": "#eb6834", "ff_pi_blind": "#1baf7a"}
 CTRL_LABELS = {"ff": "feedforward", "ff_pi_after": "feedforward + PI",
                "ff_pi_blind": "feedforward + PI blind to offset"}
@@ -84,7 +89,7 @@ def plot_b(b: dict, stem: Path) -> None:
     ax.axhspan(0, 1, color=PHASE_BG, zorder=0)
     ax.axhline(0, color=INK2, lw=0.6); ax.axhline(1, color=INK2, lw=0.6)
     for f in b["f_list"]:
-        c = F_COLOURS[f]
+        c = f_colour(f, b["f_list"])
         cur = b["curves"][f]
         ax.plot(th, cur["Lmax"], color=c, label=f"f = {f}")
         ax.plot(th, cur["Lmin"], color=c, ls="--", lw=1.0)
@@ -108,7 +113,7 @@ def plot_c(c: dict, stem: Path, theta_ref: float) -> None:
     fig, ax = plt.subplots(figsize=(PANEL_W, 2.5))
     th = c["theta_deg"]
     for f in c["f_list"]:
-        col = F_COLOURS[f]
+        col = f_colour(f, c["f_list"])
         ax.plot(th, c["env_rail"][f], color=col, label=f"f = {f}")
         ax.plot(th, c["geom"][f][2], color=col, ls="--", lw=1.0)
     ax.plot([], [], color=INK2, ls="-", lw=1.0, label="realisable in rail")

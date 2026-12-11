@@ -153,3 +153,27 @@ class BoundedResidual:
         for parity in (1, 0):
             g = float(self.artefact.predict(feat, parity, self.theta))
             self.dx[parity] = float(self.Delta_max * np.tanh(g / self.Delta_max))
+
+
+class PhaseHeuristic:
+    """Heuristic H: physics-based set point plus a tuned constant offset per phase type and slope, bounded like
+    Stage C. It needs no features, so the offsets apply from the first cycle on; without an artefact it equals
+    the physics-based set point (B3)."""
+
+    name = "heuristic"
+
+    def __init__(self, rv: Rover, theta: float, p: SimParams, artefact=None, rho_star: float = 1.0):
+        self.rv, self.theta, self.rho_star = rv, theta, rho_star
+        self.Delta_max = delta_max_for_run(rv, theta, p, rho_star)
+        self.dx = {1: 0.0, 0: 0.0}
+        if artefact is not None and self.Delta_max > 0:
+            for parity in (1, 0):
+                g = artefact.g(parity, float(np.degrees(theta)))
+                self.dx[parity] = float(self.Delta_max * np.tanh(g / self.Delta_max))
+
+    def xi_ref(self, ps, L, theta):
+        return feedforward_xi(L, theta, self.rv, self.rho_star) + self.dx[ps.phase % 2]
+
+    def on_cycle_end(self, feat):
+        pass
+

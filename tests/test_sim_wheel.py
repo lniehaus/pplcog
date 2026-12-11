@@ -51,3 +51,28 @@ def test_magnitudes_against_bekker():
     _, DP1, _, _ = tab.lookup(W, 1.0)
     Hmax = tm.thrust_max(W, replace(Soil(), slip_ref=1.0), RV)
     assert 0.5 < DP1 / (Hmax - Rc) < 2.0
+
+
+# Heavy rover on narrow wheels (parameter sheet of 2026-11-29): the nominal load needs more sinkage than the
+# table covers, which must be reported instead of being clamped silently.
+HEAVY = replace(RV, M=21.93, r=0.06, b=0.025)
+
+
+def test_nominal_load_within_table():
+    tab = WheelTable.build(SoilWR(), RV, P)
+    for s in (0.0, 0.15, 1.0):
+        assert not tab.at_limit(RV.M * RV.g / 4, s)
+        assert not tab.at_limit(1.5 * RV.M * RV.g / 4, s)
+
+
+def test_sinkage_limit_reported():
+    import pytest
+    from pplcog.sim.wheel_soil import SinkageLimitError
+    tab = WheelTable.build(SoilWR(), HEAVY, P)
+    W = HEAVY.M * HEAVY.g / 4
+    assert tab.at_limit(W, 0.15)
+    assert tab.sinkage(W, 0.15) == tab.z[-1]          # non-strict lookup still clamps
+    with pytest.raises(SinkageLimitError):
+        tab.sinkage(W, 0.15, strict=True)
+    with pytest.raises(SinkageLimitError):
+        tab.traction_index(W)

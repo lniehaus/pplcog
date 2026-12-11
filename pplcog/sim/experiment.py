@@ -13,8 +13,8 @@ from ..params import Actuator, Rover
 from .params_sim import SimParams, SoilWR
 from .simulate import RunResult, run_episode
 
-CONDITIONS = ("B1", "B2", "B3", "A", "C")
-COMPARISONS = (("A", "B2"), ("A", "B3"), ("C", "B3"), ("C", "B2"), ("B2", "B1"), ("B3", "B2"))
+CONDITIONS = ("B1", "B2", "B3", "H", "A", "C")
+COMPARISONS = (("A", "B2"), ("A", "B3"), ("C", "B3"), ("C", "B2"), ("B2", "B1"), ("B3", "B2"), ("C", "H"), ("H", "B3"))
 METRICS = ("slip_mean", "slip_max", "anchor_back_over_stroke", "z_F_mean", "z_R_mean", "travel_eff", "cot",
            "cog_err_rms", "NF_min")
 
@@ -72,19 +72,35 @@ def run_matrix(rv: Rover, act: Actuator, p: SimParams, soils: list[SoilWR], test
 
 def steepest_slope(rv: Rover, act: Actuator, p: SimParams, soils: list[SoilWR], soil: int, condition: str,
                    artefact=None) -> float:
-    """Largest slope (deg) at which ten cycles complete, by bisection to p.steep_tol."""
+    """Largest slope (deg) at which ten cycles complete, by bisection to p.steep_tol.
+
+    0 if the run fails already on level ground (steep_lo): a physical result, e.g. wheel driving with a negative
+    drawbar pull. NaN if any probe leaves the validity range of the wheel model (fail reason 'sinkage_limit'):
+    such a failure is not a physical slope limit, so the bisection result would be meaningless."""
     lo, hi = p.steep_lo, p.steep_hi
-    ok = lambda th: one_run(rv, act, p, soils, soil, th, condition, artefact).completed
-    if not ok(lo):
+
+    class _Invalid(Exception):
+        pass
+
+    def ok(th):
+        s = one_run(rv, act, p, soils, soil, th, condition, artefact)
+        if s.fail_reason == "sinkage_limit":
+            raise _Invalid
+        return s.completed
+
+    try:
+        if not ok(lo):
+            return float(lo)
+        if ok(hi):
+            return hi
+        while hi - lo > p.steep_tol:
+            mid = 0.5 * (lo + hi)
+            if ok(mid):
+                lo = mid
+            else:
+                hi = mid
+    except _Invalid:
         return float("nan")
-    if ok(hi):
-        return hi
-    while hi - lo > p.steep_tol:
-        mid = 0.5 * (lo + hi)
-        if ok(mid):
-            lo = mid
-        else:
-            hi = mid
     return lo
 
 
@@ -157,6 +173,21 @@ def paired_stats(summaries: list[Summary], metric: str, cond_a: str, cond_b: str
     out.update({"mean_diff": float(np.mean(d)), "t_p": float(t.pvalue), "wilcoxon_p": wp,
                 "median_diff": float(np.median(d)), "ci_lo": float(np.percentile(boots, 2.5)),
                 "ci_hi": float(np.percentile(boots, 97.5)), "d_z": d_z, "n_80pct_power": n80})
+    return out
+
+
+def holm(pvals) -> np.ndarray:
+    """Holm-Bonferroni adjusted p-values (step-down, monotone, capped at 1). NaN entries are not part of
+    the family and stay NaN."""
+    p = np.asarray(pvals, dtype=float)
+    out = np.full(p.shape, np.nan)
+    ok = np.flatnonzero(np.isfinite(p))
+    m = ok.size
+    if m == 0:
+        return out
+    order = ok[np.argsort(p[ok], kind="stable")]
+    adj = np.minimum(1.0, np.maximum.accumulate((m - np.arange(m)) * p[order]))
+    out[order] = adj
     return out
 
 

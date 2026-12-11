@@ -16,6 +16,12 @@ manuscript, study); the two parameter tables with their provenance are
 [`docs/parameters_simulation.md`](docs/parameters_simulation.md). They were Tables 3 and 2 of the
 first submission and are the files the article's Data Availability Statement refers to.
 
+An interactive 3D view shows the built rover (the `updated` preset) on silica sand No. 5,
+with the wheel sinkage and a quasi-static PPL climbing check:
+[`docs/viz/`](docs/viz/), online at <https://lniehaus.github.io/pplcog/viz/>. It is one static
+page with three.js and its font bundled in `docs/viz/lib/`, so it also runs offline:
+`python3 -m http.server -d docs/viz 8000`, then open <http://localhost:8000>.
+
 The code was written by the authors with the assistance of a generative AI coding tool
 (Claude Code, Anthropic). Every model equation, parameter value and result was checked by the
 authors against the sources cited in the article and in the parameter tables.
@@ -38,7 +44,7 @@ uv run pytest -q      # 25 tests, about half a minute
 | `uv run pplcog-sim` | full simulation study: Figures 5 and 6, Tables 2 and 3, `results_sim.*` | about 100 min on 12 cores |
 | `uv run pplcog-sim --rail-start 0.182` | secondary rail placement | as above |
 
-`make`, `make sim`, `make sim-quick`, `make test` and `make clean` wrap these commands.
+`make`, `make sim`, `make sim-quick`, `make robust`, `make test` and `make clean` wrap these commands.
 
 All outputs go to `out/`. Both studies are seeded (`Study.seed = 20261001` in `pplcog/params.py`,
 `SimParams.seed = 20261002` in `pplcog/sim/params_sim.py`), and the dependency versions are pinned
@@ -100,14 +106,24 @@ Modelling decisions:
   and is independent of the soil parameters; the soil Monte Carlo confirms this.
 - Absolute masses enter only the terramechanics part; the statics are dimensionless.
 
-To update for measured rover values, change the defaults in `params.py` and rerun.
+Rover values come from the preset (`--rover updated`, the default, or `--rover submitted`);
+see `params.preset` and `params.provenance`.
 
 ## Closed-loop simulation (`pplcog/sim/`)
 
 A pitch-plane dynamic simulation with a Wong-Reece wheel-soil model, randomised silica-sand
 parameters, the PPL phase machine, the rail actuator, three baselines (wheel driving, PPL with
-the mass centred, PPL with the physics-based set point) and Stages A and C of the controller.
-Stage B is not evaluated.
+the mass centred, PPL with the physics-based set point), a tuned phase-dependent heuristic (H:
+the physics-based set point plus one constant offset per phase type and slope, tuned on the
+training soils) and Stages A and C of the controller. Stage B is not evaluated. Paired
+comparisons report Holm-Bonferroni adjusted p-values (criteria and heuristic contrasts as two
+families), and `results_sim.json` counts the soils and runs whose sinkage exceeds D/6.
+
+After the main run, `make robust` (`python -m pplcog.sim.robust_stage_a`) refits Stage A with
+other terrain classes (slope only, 2 and 4 drawbar-pull classes, friction-angle classes, the
+true class) on the cached grid search and writes `out/stageA_robustness.json` and `.md`.
+`python -m pplcog.sim.sens_bulldozing [--motion]` repeats the steepest-slope search with a scaled
+bulldozing term (`SimParams.k_bull`).
 
 | Module | Role |
 |---|---|
@@ -115,10 +131,12 @@ Stage B is not evaluated.
 | `sim/wheel_soil.py` | stress integration, per-soil (sinkage, slip) tables, bulldozing resistance |
 | `sim/rover.py` | two-unit pitch-plane dynamics, anchor element, load transfer, torque limit |
 | `sim/locomotion.py` | phase machine, wheelbase profile, wheel speed command |
-| `sim/cog_controllers.py` | rail actuator, baselines, Stage A and Stage C controllers |
+| `sim/cog_controllers.py` | rail actuator, baselines, heuristic H, Stage A and Stage C controllers |
 | `sim/features.py` | per-cycle proprioceptive features with noise, per-cycle metrics |
 | `sim/simulate.py` | `run_episode` |
-| `sim/learning.py` | soil population, terrain classes, Stage A and Stage C fitting (Stage A falls back to the physics set point where fewer than three training soils complete) |
+| `sim/learning.py` | soil population, terrain classes, Stage A grid search and fit, Stage C fitting, tuning of H (Stage A falls back to the physics set point where fewer than three training soils complete) |
+| `sim/robust_stage_a.py` | Stage A with other terrain-class definitions |
+| `sim/sens_bulldozing.py` | sensitivity of the steepest slope to the bulldozing term |
 | `sim/interpret.py` | partial dependences of the Stage C Gaussian process per phase type, rule numbers (Figure 6) |
 | `sim/experiment.py` | evaluation matrix, steepest slope, bound check, paired statistics |
 | `sim/plots_sim.py`, `sim/report_sim.py`, `sim/run_sim.py` | figures, tables, snippet, entry point `pplcog-sim` |

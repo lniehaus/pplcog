@@ -8,16 +8,17 @@ from typing import Literal
 import numpy as np
 
 from ..params import Actuator, Rover
-from .cog_controllers import BoundedResidual, Feedforward, FixedAt, FixedCentre, RailActuator, StaticSetPoint
+from .cog_controllers import (BoundedResidual, Feedforward, FixedAt, FixedCentre, PhaseHeuristic, RailActuator,
+                              StaticSetPoint)
 from .features import cycle_features, cycle_metrics
 from .locomotion import PhaseMachine
 from .params_sim import SimParams, SoilWR
 from .rover import RoverState, step
 from .wheel_soil import WheelTable
 
-Condition = Literal["B1", "B2", "B3", "A", "C", "FIX"]
+Condition = Literal["B1", "B2", "B3", "H", "A", "C", "FIX"]
 CONDITION_LABELS = {"B1": "wheel driving", "B2": "PPL, mass centred", "B3": "PPL, physics-based set point",
-                    "A": "PPL, Stage A", "C": "PPL, Stage C"}
+                    "H": "PPL, tuned heuristic", "A": "PPL, Stage A", "C": "PPL, Stage C"}
 
 _REC_KEYS = ["t", "phase", "cycle", "driver", "anchor", "x_R", "v_R", "x_F", "v_F", "L", "L_ref", "xi_m",
              "xi_ref", "dx", "N_F", "N_R", "z_F", "z_R", "s_F", "s_R", "om_F", "om_R", "T_F", "T_R",
@@ -49,6 +50,8 @@ def make_controller(condition: Condition, rv: Rover, theta: float, p: SimParams,
         return FixedCentre(rv)
     if condition == "B3":
         return Feedforward(rv)
+    if condition == "H":
+        return PhaseHeuristic(rv, theta, p, artefact)
     if condition == "A":
         return StaticSetPoint(rv, theta, artefact)
     if condition == "C":
@@ -101,12 +104,14 @@ def run_episode(rv: Rover, act: Actuator, p: SimParams, soil: SoilWR, theta: flo
         drv = 2 if ps.driver is None else (1 if ps.driver == "front" else 0)
         anc = -1 if ps.anchor is None else (1 if ps.anchor == "front" else 0)
         vals = (t, ps.phase, ps.cycle, drv, anc, st.x_R, st.v_R, st.x_F, st.v_F, L, ps.L_ref, xi, xi_ref,
-                getattr(ctrl, "dx", {}).get(ps.phase % 2, 0.0) if condition == "C" else 0.0,
+                getattr(ctrl, "dx", {}).get(ps.phase % 2, 0.0) if condition in ("C", "H") else 0.0,
                 o.N_F, o.N_R, o.z_F, o.z_R, o.s_F, o.s_R, o.om_F, o.om_R, o.T_F, o.T_R, o.F_act, o.H_F, o.H_R,
                 o.slide_F, o.slide_R, o.psi, E_w + E_a + E_r)
         for key, v in zip(_REC_KEYS, vals):
             rec[key][k] = v
-        # failure checks
+        # failure checks; the first one marks the wheel model as invalid, not a physical failure
+        if o.sink_lim:
+            fail, fail_t = "sinkage_limit", t; break
         slide_steps = slide_steps + 1 if st.v_R < -p.v_slide else 0
         if slide_steps * dt >= p.t_slide or st.x_R < -rv.stroke:
             fail, fail_t = "slide_back", t; break
@@ -135,7 +140,7 @@ def run_episode(rv: Rover, act: Actuator, p: SimParams, soil: SoilWR, theta: flo
     d = float(rec["x_R"][-1] - rec["x_R"][0])
     meta = {"condition": condition, "theta": theta, "seed": seed, "M": rv.M, "g": rv.g,
             "Delta_max": getattr(ctrl, "Delta_max", None), "n_cycles": n_cycles, "d_nom_cycle": d_nom}
-    if condition == "C":
+    if condition in ("C", "H"):
         meta["dx_max_abs"] = float(np.max(np.abs(rec["dx"]))) if n_done else 0.0
     return RunResult(rec if keep_rec else {kk: rec[kk] for kk in ("t", "x_R", "phase")}, cycles,
                      E_w, E_a, E_r, d, fail is None, fail, fail_t, meta)

@@ -9,7 +9,7 @@ import numpy as np
 
 from ..params import Actuator, Rover
 from ..report import _fmt, _json_default, _tex_escape, write_json  # noqa: F401
-from .experiment import COMPARISONS, Summary, run_metric
+from .experiment import COMPARISONS, CONDITIONS, Summary, holm, run_metric
 from .features import FEATURE_LABELS
 from .params_sim import SimParams, SoilWR, provenance_rows_sim
 from .plots_sim import COND_LABELS
@@ -23,9 +23,9 @@ def write_csv(rows: list[dict], path: Path) -> None:
         w.writeheader(); w.writerows(rows)
 
 
-def param_table_sim_md(soil: SoilWR, p: SimParams) -> str:
+def param_table_sim_md(soil: SoilWR, p: SimParams, preset_name: str = "submitted") -> str:
     out = ["| Parameter | Value | Unit | Source | Note |", "|---|---|---|---|---|"]
-    for r in provenance_rows_sim(soil, p):
+    for r in provenance_rows_sim(soil, p, preset_name):
         out.append(f"| {r['symbol']} | {_fmt(r['value'])} | {r['unit']} | {r['source']} | {r['note']} |")
     return "\n".join(out) + "\n"
 
@@ -46,19 +46,19 @@ sample; a pair of values denotes the sampled range.
 """
 
 
-def param_doc_sim_md(soil: SoilWR, p: SimParams) -> str:
+def param_doc_sim_md(soil: SoilWR, p: SimParams, preset_name: str = "submitted") -> str:
     """Tracked documentation file: legend of Table 2 of the first submission plus the table."""
-    return PARAM_SIM_DOC_LEGEND + param_table_sim_md(soil, p)
+    return PARAM_SIM_DOC_LEGEND + param_table_sim_md(soil, p, preset_name)
 
 
-def param_table_sim_tex(soil: SoilWR, p: SimParams) -> str:
+def param_table_sim_tex(soil: SoilWR, p: SimParams, preset_name: str = "submitted") -> str:
     lines = [r"\begin{table}[!ht]", r"\centering",
              r"\caption{Parameters of the closed-loop simulation in addition to those of the model evaluation "
              r"(\texttt{docs/parameters\_model\_evaluation.md}). Sources as there; the Wong--Reece coefficients follow \citet{WR67} and \citet{IMN07}.\\}",
              r"\label{tab:simparams}", r"\small", r"\setlength{\tabcolsep}{4pt}",
              r"\begin{tabularx}{\linewidth}{@{}l r l l X@{}}", r"\toprule",
              r"\textbf{Parameter} & \textbf{Value} & \textbf{Unit} & \textbf{Source} & \textbf{Note} \\", r"\midrule"]
-    for r in provenance_rows_sim(soil, p):
+    for r in provenance_rows_sim(soil, p, preset_name):
         sym = r["symbol"]
         sym = f"${sym}$" if any(ch in sym for ch in "\\_^{}") else sym
         unit = r["unit"]
@@ -79,9 +79,55 @@ def _agg(S: list[Summary], cond: str, th: float, metric: str):
             "n": len(rows), "fail_reasons": sorted({s.fail_reason for s in rows if not s.completed})}
 
 
+CRITERIA = (("A_reduces_slip_vs_B2", "slip_mean", "A", "B2"), ("A_reduces_cot_vs_B2", "cot", "A", "B2"),
+            ("C_improves_slip_vs_B3", "slip_mean", "C", "B3"), ("C_improves_cot_vs_B3", "cot", "C", "B3"))
+# contrasts of the tuned heuristic H (Reviewer 3): a second family, adjusted separately from the protocol criteria
+HEURISTIC_CONTRASTS = (("C_vs_H_slip", "slip_mean", "C", "H"), ("C_vs_H_cot", "cot", "C", "H"),
+                       ("H_vs_B3_slip", "slip_mean", "H", "B3"), ("H_vs_B3_cot", "cot", "H", "B3"))
+
+
+def _family(stat, slopes, rows) -> dict:
+    """Per-slope entries of one test family with Holm-Bonferroni adjusted t-test and Wilcoxon p-values
+    (family = all entries over all slopes that have a p-value)."""
+    out = {str(th): {} for th in slopes}
+    flat = []
+    for th in slopes:
+        for key, m, a, b in rows:
+            r = stat(m, a, b, th)
+            e = {"mean_diff": r.get("mean_diff"), "n": r.get("n"), "d_z": r.get("d_z"), "t_p": r.get("t_p"),
+                 "wilcoxon_p": r.get("wilcoxon_p")}
+            out[str(th)][key] = e; flat.append(e)
+    for src, dst in (("t_p", "t_p_holm"), ("wilcoxon_p", "wilcoxon_p_holm")):
+        adj = holm([np.nan if e[src] is None else e[src] for e in flat])
+        for e, v in zip(flat, adj):
+            e[dst] = float(v)
+    return out
+
+
+def sinkage_validity(soils, test_idx, rv: Rover, p: SimParams, S_all) -> dict:
+    """Wheel sinkage against the validity rule of the Bekker rigid-wheel model (sinkage below D/6): nominal
+    sinkage of every soil sample at a quarter of the weight per wheel and the reference slip, and the completed
+    runs whose mean sinkage of a pair exceeded D/6."""
+    from .wheel_soil import WheelTable
+    lim = rv.r / 3.0
+    z = np.array([WheelTable.build(s, rv, p).sinkage(rv.M * rv.g / 4, p.s_ref) for s in soils])
+    zt = z[list(test_idx)]
+    runs = {}
+    for c in CONDITIONS:
+        done = [s for s in S_all if s.condition == c and s.completed]
+        over = [s for s in done if max(run_metric(s, "z_F_mean"), run_metric(s, "z_R_mean")) > lim]
+        runs[c] = {"completed": len(done), "over_D6": len(over)}
+    return {"D6_mm": lim * 1e3, "table_limit_mm": p.z_max_frac * rv.r * 1e3, "wheel_diameter_mm": 2e3 * rv.r,
+            "nominal_sinkage_mm_all": {"median": float(np.median(z) * 1e3), "min": float(z.min() * 1e3),
+                                       "max": float(z.max() * 1e3), "n": int(z.size), "n_over_D6": int(np.sum(z > lim))},
+            "nominal_sinkage_mm_test": {"median": float(np.median(zt) * 1e3), "min": float(zt.min() * 1e3),
+                                        "max": float(zt.max() * 1e3), "n": int(zt.size), "n_over_D6": int(np.sum(zt > lim))},
+            "runs_all_test": runs}
+
+
 def key_numbers_sim(rv: Rover, act: Actuator, p: SimParams, S, S_all, steep, bounds, stats_rows, A, C,
-                    labels, cuts, idx, test_idx, wall_s) -> dict:
-    conds = ("B1", "B2", "B3", "A", "C")
+                    labels, cuts, idx, test_idx, wall_s, H=None, validity=None) -> dict:
+    conds = tuple(c for c in CONDITIONS if any(s.condition == c for s in S))
     table = {str(th): {c: {m: _agg(S, c, th, m) for m in ("slip_mean", "travel_eff", "cot", "anchor_back_over_stroke",
                                                            "z_F_mean", "z_R_mean", "cog_err_rms", "cog_err_max", "NF_min")}
                        for c in conds} for th in p.slopes_deg}
@@ -89,6 +135,8 @@ def key_numbers_sim(rv: Rover, act: Actuator, p: SimParams, S, S_all, steep, bou
                  for th in p.slopes_deg}
     steep_by = {c: [steep.get((c, si), np.nan) for si in test_idx] for c in conds}
     steep_mean = {c: float(np.nanmean(v)) if np.isfinite(v).any() else np.nan for c, v in steep_by.items()}
+    # runs that fail already on level ground count as 0 deg in the steepest-slope means
+    level_fail = {c: int(sum(v == p.steep_lo for v in steep_by[c])) for c in conds}
     br = [b["bound_ratio"] for b in bounds if np.isfinite(b["bound_ratio"])]
     bri = [b["bound_ratio_with_inertia"] for b in bounds if np.isfinite(b["bound_ratio_with_inertia"])]
     dxr = [b["dx_ratio"] for b in bounds if np.isfinite(b["dx_ratio"])]
@@ -99,19 +147,14 @@ def key_numbers_sim(rv: Rover, act: Actuator, p: SimParams, S, S_all, steep, bou
                 return r
         return {}
 
-    # pass criteria of the protocol
-    crit = {}
-    for th in p.slopes_deg:
-        sA = stat("slip_mean", "A", "B2", th); cA = stat("cot", "A", "B2", th)
-        sC = stat("slip_mean", "C", "B3", th); cC = stat("cot", "C", "B3", th)
-        crit[str(th)] = {
-            "A_reduces_slip_vs_B2": {"mean_diff": sA.get("mean_diff"), "n": sA.get("n"), "d_z": sA.get("d_z"), "t_p": sA.get("t_p")},
-            "A_reduces_cot_vs_B2": {"mean_diff": cA.get("mean_diff"), "n": cA.get("n"), "d_z": cA.get("d_z"), "t_p": cA.get("t_p")},
-            "C_improves_slip_vs_B3": {"mean_diff": sC.get("mean_diff"), "n": sC.get("n"), "d_z": sC.get("d_z"), "t_p": sC.get("t_p")},
-            "C_improves_cot_vs_B3": {"mean_diff": cC.get("mean_diff"), "n": cC.get("n"), "d_z": cC.get("d_z"), "t_p": cC.get("t_p")},
-        }
+    # pass criteria of the protocol, Holm-Bonferroni adjusted over the sixteen criterion comparisons;
+    # the paired t-test is the test of record
+    crit = _family(stat, p.slopes_deg, CRITERIA)
     criteria = {
         "per_slope": crit,
+        "multiplicity": "Holm-Bonferroni over all criterion comparisons with a p-value (t_p_holm, wilcoxon_p_holm); "
+                        "heuristic contrasts adjusted as a separate family",
+        "heuristic_per_slope": _family(stat, p.slopes_deg, HEURISTIC_CONTRASTS) if "H" in conds else {},
         "stageC_dx_within_envelope": bool(max(dxr) <= 1.0 + 1e-9) if dxr else None,
         "stageC_dx_ratio_max": float(max(dxr)) if dxr else None,
         "stageC_load_bound_ratio_max": float(max(br)) if br else None,
@@ -119,8 +162,14 @@ def key_numbers_sim(rv: Rover, act: Actuator, p: SimParams, S, S_all, steep, bou
         "stageC_load_bound_with_inertia_ratio_max": float(max(bri)) if bri else None,
         "stageC_load_bound_with_inertia_never_violated": bool(max(bri) <= 1.0) if bri else None,
         "steepest_mean_deg": steep_mean,
+        "steepest_fails_on_level_ground": level_fail,
     }
+    # runs that left the validity range of the wheel model (sinkage beyond the table limit); must be zero
+    sink_lim = {"protocol_runs": sum(s.fail_reason == "sinkage_limit" for s in S),
+                "all_test_runs": sum(s.fail_reason == "sinkage_limit" for s in S_all),
+                "steepest_nan": int(sum(not np.isfinite(v) for v in steep.values()))}
     return {
+        "sinkage_limit": sink_lim,
         "setup": {"n_soils": p.n_soils, "n_train": p.n_train, "n_rep": p.n_rep, "n_test_all": p.n_soils - p.n_train,
                   "slopes_deg": list(p.slopes_deg), "n_cycles": p.n_cycles, "dt": p.dt, "seed": p.seed,
                   "wall_min": wall_s / 60, "rail_start": rv.rail_start, "f": rv.f, "M": rv.M,
@@ -131,6 +180,12 @@ def key_numbers_sim(rv: Rover, act: Actuator, p: SimParams, S, S_all, steep, bou
                                        for (c, b), v in A.table.items()},
                    "table_fallback_to_physics": [f"class{c}_slope{int(p.slopes_deg[b])}"
                                                  for c, b in getattr(A, "table_fallback", [])]},
+        "heuristic": ({"slopes_deg": [float(v) for v in H.slopes_deg],
+                       "contraction_offset_raw_over_R": [float(v / rv.rail_len) for v in H.g_odd],
+                       "extension_offset_raw_over_R": [float(v / rv.rail_len) for v in H.g_even],
+                       "train_cot_tuned": [float(v) for v in H.train_cot],
+                       "train_cot_zero_offset": [float(v) for v in H.train_cot_zero]} if H is not None else None),
+        "sinkage_validity": validity,
         "stageC": {"gp_cv_rmse_mm": C.cv_rmse * 1e3, "target_std_mm": C.target_std * 1e3, "n_train_rows": C.n_train,
                    "search_mean_cot_gain": float(np.mean([r["cot_ff"] - r["cot_best"] for r in C.search_results]))},
         "metrics_protocol": table, "metrics_all_test": table_all,
@@ -144,7 +199,7 @@ def _d(v, nd=2):
 
 
 def snippet_sim_tex(k: dict, p: SimParams, rv: Rover) -> str:
-    conds = ("B1", "B2", "B3", "A", "C")
+    conds = tuple(c for c in CONDITIONS if c in k["metrics_protocol"][str(p.slopes_deg[0])])
     sl = [str(th) for th in p.slopes_deg]
     T = k["metrics_protocol"]
     steep = k["criteria"]["steepest_mean_deg"]
@@ -182,7 +237,18 @@ def snippet_sim_tex(k: dict, p: SimParams, rv: Rover) -> str:
             if enough:
                 n_tot += 1; n_met += int(met)
             crit_rows.append(f"{int(float(th))} & {label} & {_d(md, 3)} & {c.get('n', 'n/a')} & {_d(c.get('d_z'))} & "
-                             f"{_d(c.get('t_p'), 3)} \\\\")
+                             f"{_d(c.get('t_p'), 3)} & {_d(c.get('t_p_holm'), 3)} \\\\")
+    hr = cr.get("heuristic_per_slope") or {}
+    if hr:
+        crit_rows.append(r"\midrule")
+        for th in sl:
+            for key, label in (("C_vs_H_slip", "Stage C $-$ tuned heuristic, slip"),
+                               ("C_vs_H_cot", "Stage C $-$ tuned heuristic, CoT"),
+                               ("H_vs_B3_slip", "tuned heuristic $-$ PPL physics-based, slip"),
+                               ("H_vs_B3_cot", "tuned heuristic $-$ PPL physics-based, CoT")):
+                c = hr[th][key]
+                crit_rows.append(f"{int(float(th))} & {label} & {_d(c.get('mean_diff'), 3)} & {c.get('n', 'n/a')} & "
+                                 f"{_d(c.get('d_z'))} & {_d(c.get('t_p'), 3)} & {_d(c.get('t_p_holm'), 3)} \\\\")
     crit_table = "\n".join(crit_rows)
     sA, sC = k["stageA"], k["stageC"]
     rule = k.get("stageC_rule", {})
@@ -231,12 +297,12 @@ $\theta$ ($^\circ$) & condition & completed & slip & efficiency & CoT & $z$ (mm)
 
 \begin{{table}}[!ht]
 \centering
-\caption{{\rev{{Protocol criteria as paired differences across the held-out soils (negative = improvement): mean difference, number of soil pairs with both runs completed, Cohen's $d_z$, and the paired $t$-test $p$-value. Rows with fewer than two completed pairs are excluded from the count in the text.\\}}}}
+\caption{{\rev{{Protocol criteria as paired differences across the held-out soils (negative = improvement): mean difference, number of soil pairs with both runs completed, Cohen's $d_z$, the paired $t$-test $p$-value, and its Holm--Bonferroni adjustment over the criterion comparisons (upper block) and, separately, over the contrasts of the tuned heuristic (lower block). Rows with fewer than two completed pairs are excluded from the count in the text.\\}}}}
 \label{{tab:simcriteria}}
 \small
-\begin{{tabular}}{{@{{}}r l r c r r@{{}}}}
+\begin{{tabular}}{{@{{}}r l r c r r r@{{}}}}
 \toprule
-$\theta$ ($^\circ$) & comparison & mean diff. & $n$ & $d_z$ & $p$ \\
+$\theta$ ($^\circ$) & comparison & mean diff. & $n$ & $d_z$ & $p$ & $p_{{\mathrm{{Holm}}}}$ \\
 \midrule
 {crit_table}
 \bottomrule
@@ -281,7 +347,7 @@ $\theta$ ($^\circ$) & comparison & mean diff. & $n$ & $d_z$ & $p$ \\
 \end{{figure}}
 
 % ===================== LIMITATIONS: add to Section~\ref{{sec:discussion-limitations}} =====================
-% \rev{{Sixth, the simulation study uses a single sand with randomised parameters, a Wong--Reece wheel model without slip-sinkage or multipass effects, kinematic pitch, an ideal velocity loop, and assumed actuator gains and efficiencies, and it does not model the intentional sinking of the anchored pair; its slip, efficiency, and cost-of-transport values are therefore comparisons between conditions under one model, not predictions for the physical rover, and the absolute scale is fixed by the terramechanics at the assumed 12\,kg.}}
+% \rev{{Sixth, the simulation study uses a single sand with randomised parameters, a Wong--Reece wheel model without slip-sinkage or multipass effects, kinematic pitch, an ideal velocity loop, and assumed actuator gains and efficiencies, and it does not model the intentional sinking of the anchored pair; its slip, efficiency, and cost-of-transport values are therefore comparisons between conditions under one model, not predictions for the physical rover, and the absolute scale is fixed by the terramechanics at the rover mass of {rv.M:g}\,kg.}}
 
 % ===================== REWRITE NOTES =====================
 % Abstract: replace "no experimental or simulation results are reported here" with

@@ -61,3 +61,35 @@ def test_stage_c_without_artefact_equals_b3():
     c = run("C", 10.0, n_cycles=2)
     np.testing.assert_array_equal(a.rec["x_R"], c.rec["x_R"])
     assert c.meta["dx_max_abs"] == 0.0
+
+
+def test_sinkage_limit_fails_run():
+    from dataclasses import replace
+    heavy = replace(RV, M=21.93, r=0.06, b=0.025)
+    tab = WheelTable.build(SOIL, heavy, P)
+    r = run_episode(heavy, ACT, P, SOIL, 0.0, "B2", n_cycles=1, tab=tab)
+    assert not r.completed and r.fail_reason == "sinkage_limit"
+    assert r.fail_time == 0.0
+
+
+def test_anchor_capacity_bulldozing_factor():
+    from pplcog.sim.rover import anchor_capacity
+    from pplcog.sim.wheel_soil import bulldozing_resistance
+    W = RV.M * RV.g / 4
+    full, z = anchor_capacity(W, TAB, SOIL, RV)
+    none, _ = anchor_capacity(W, TAB, SOIL, RV, k_bull=0.0)
+    half, _ = anchor_capacity(W, TAB, SOIL, RV, k_bull=0.5)
+    A = RV.b * RV.r * np.arccos(1.0 - z / RV.r)
+    assert none == pytest.approx(2.0 * (A * SOIL.c + W * np.tan(SOIL.phi_s)))
+    assert full - none == pytest.approx(2.0 * bulldozing_resistance(z, SOIL, RV))
+    assert half == pytest.approx(0.5 * (full + none))
+
+
+def test_bulldozing_on_motion_slows_wheel_driving():
+    from dataclasses import replace
+    p_on = replace(P, bull_on_motion=True)
+    base = run_episode(RV, ACT, P, SOIL, 0.0, "B1", n_cycles=1, tab=TAB)
+    cons = run_episode(RV, ACT, p_on, SOIL, 0.0, "B1", n_cycles=1, tab=TAB)
+    assert cons.d < base.d
+    off = run_episode(RV, ACT, replace(P, bull_on_motion=True, k_bull=0.0), SOIL, 0.0, "B1", n_cycles=1, tab=TAB)
+    assert off.d == pytest.approx(base.d)

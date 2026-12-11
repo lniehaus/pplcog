@@ -23,3 +23,27 @@ out/*
 out/models/*
 !out/models/stageA.joblib
 !out/models/stageC.joblib
+# the submitted 12 kg rover (--rover submitted, full_run9 and the 2026-12-03 bulldozing runs)
+!out/fig5?_submitted.pdf
+!out/fig5?_submitted.png
+!out/fig6?_submitted.pdf
+!out/fig6?_submitted.png
+!out/figS1_submitted.pdf
+!out/figS1_submitted.png
+!out/results_submitted.json
+!out/results_sim_submitted.json
+!out/results_sim_submitted.csv
+!out/params_submitted.md
+!out/params_submitted.tex
+!out/params_sim_submitted.md
+!out/params_sim_submitted.tex
+!out/models/stageA_submitted.joblib
+!out/models/stageC_submitted.joblib
+# bulldozing sensitivity (default preset untagged, submitted tagged)
+!out/sens_bulldozing.json
+!out/sens_bulldozing_motion.json
+!out/sens_bulldozing_submitted.json
+!out/sens_bulldozing_motion_submitted.json
+# Stage A terrain-class robustness (Reviewer 3)
+!out/stageA_robustness.json
+!out/stageA_robustness.md

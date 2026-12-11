@@ -64,6 +64,9 @@ class SimParams:
     vL_max: float = 0.15       # wheelbase rate limit, m/s
     T_max: float = 3.0         # motor torque limit per wheel, N m
     zeta_anchor: float = 0.7   # anchor damping ratio
+    k_bull: float = 1.0        # scale of the bulldozing term in the anchor capacity (sensitivity study)
+    bull_on_motion: bool = False  # also apply k_bull x bulldozing as motion resistance of every moving wheel
+    v_bull: float = 0.005      # regularisation speed of that resistance (tanh), m/s
     v_eps: float = 1e-3        # slip denominator floor, m/s
     tau_a: float = 0.05        # low-pass time constant of the chassis acceleration in the load transfer, s
     v_slide: float = 0.05      # backward speed that counts as sliding, m/s
@@ -94,6 +97,7 @@ class SimParams:
     grid_C: int = 5            # offsets per phase type in the Stage C grid search
     train_cycles: int = 3
     gp_ls_min: float = 0.5     # lower bound of the Stage C RBF length scales, in standard deviations of each input
+    valid_load_frac: float = 0.5  # validity check of a soil sample: per-wheel load as a fraction of the weight (0.5 = whole weight on one pair)
 
 
 PROVENANCE_SIM: dict[str, Prov] = {
@@ -111,6 +115,9 @@ PROVENANCE_SIM: dict[str, Prov] = {
     "SimParams.vL_max": Prov(r"\dot L_{max}", "m/s", "assumed", "wheelbase rate limit"),
     "SimParams.T_max": Prov("T_{max}", "N m", "assumed", "motor torque limit per wheel"),
     "SimParams.zeta_anchor": Prov(r"\zeta_a", "-", "assumed", "anchor damping ratio"),
+    "SimParams.k_bull": Prov("k_{bull}", "-", "study", "scale of the Bekker bulldozing term in the anchor capacity; 1 = full term, 0 and 0.5 as sensitivity cases"),
+    "SimParams.bull_on_motion": Prov("-", "-", "study", "consistency case: a moving wheel pays the bulldozing resistance that an anchored wheel is credited with"),
+    "SimParams.v_bull": Prov("v_{bull}", "m/s", "study", "speed below which the bulldozing resistance fades (tanh), avoids chatter at rest"),
     "SimParams.tau_a": Prov(r"\tau_a", "s", "assumed", "load-transfer acceleration filter"),
     "SimParams.v_slide": Prov("v_{slide}", "m/s", "study", "backward sliding criterion"),
     "SimParams.eta_w": Prov(r"\eta_w", "-", "assumed", "drive efficiency"),
@@ -124,17 +131,38 @@ PROVENANCE_SIM: dict[str, Prov] = {
     "SimParams.n_train": Prov("n_{train}", "-", "study", "training soils"),
     "SimParams.n_rep": Prov("n_{rep}", "-", "manuscript", "repetitions per condition, validation protocol"),
     "SimParams.n_classes": Prov("classes", "-", "manuscript", "terrain classes for Stage A"),
+    "SimParams.valid_load_frac": Prov("W_{valid}/(Mg)", "-", "study", "a soil sample enters the population only if the wheel model carries this load per wheel within its table (sinkage up to z_max_frac r) at every slip from 0 to s_stall; 0.5 = the whole weight on one pair; rejected samples are redrawn"),
     "SimParams.gp_ls_min": Prov(r"\ell_{min}", "-", "study", "lower bound of the Stage C Gaussian-process length scales, in standard deviations of each input"),
 }
 
 
-def provenance_rows_sim(soil: SoilWR, p: SimParams) -> list[dict]:
+# Simulation parameters that differ for the updated rover (params.PRESETS "updated").
+SIM_UPDATED: dict = dict(F_act_max=430.0, T_max=5.0, vL_max=0.115)
+
+PROVENANCE_SIM_UPDATED: dict[str, Prov] = {
+    "SimParams.F_act_max": Prov("F_{act,max}", "N", "datasheet", "70 % of the 614 N theoretical stall force on the sheet (marked 'verify')"),
+    "SimParams.T_max": Prov("T_{max}", "N m", "datasheet", "GIM6010-8 rated 5 N m (stall 11 N m); controller limit not stated"),
+    "SimParams.vL_max": Prov(r"\dot L_{max}", "m/s", "datasheet", "ServoCity 638318 no-load speed 115 mm/s"),
+}
+
+
+def sim_params(preset_name: str = "updated", **kw) -> SimParams:
+    """SimParams of a named rover preset (see params.preset), with optional overrides."""
+    if preset_name == "updated":
+        return replace(SimParams(), **{**SIM_UPDATED, **kw})
+    if preset_name == "submitted":
+        return replace(SimParams(), **kw)
+    raise ValueError(f"unknown preset {preset_name!r}")
+
+
+def provenance_rows_sim(soil: SoilWR, p: SimParams, preset_name: str = "submitted") -> list[dict]:
+    registry = {**PROVENANCE_SIM, **PROVENANCE_SIM_UPDATED} if preset_name == "updated" else PROVENANCE_SIM
     rows = []
     for obj, name in ((soil, "SoilWR"), (p, "SimParams")):
         for fld in fields(obj):
             key = f"{name}.{fld.name}"
-            if key in PROVENANCE_SIM:
-                pr = PROVENANCE_SIM[key]
+            if key in registry:
+                pr = registry[key]
                 rows.append({"key": key, "symbol": pr.symbol, "value": getattr(obj, fld.name),
                              "unit": pr.unit, "source": pr.source, "note": pr.note})
     return rows

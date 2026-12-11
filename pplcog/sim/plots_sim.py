@@ -11,13 +11,13 @@ import matplotlib.pyplot as plt
 
 from ..plotting import GRID, INK, INK2, PANEL_W, PHASE_BG, _save, setup_style
 from ..params import Rover
-from .experiment import Summary, run_metric
+from .experiment import CONDITIONS, Summary, run_metric
 from .wheel_soil import WheelTable
 
-COND_COLOURS = {"B1": "#52514e", "B2": "#2a78d6", "B3": "#eb6834", "A": "#1baf7a", "C": "#eda100"}
+COND_COLOURS = {"B1": "#52514e", "B2": "#2a78d6", "B3": "#eb6834", "H": "#9b59b6", "A": "#1baf7a", "C": "#eda100"}
 COND_LABELS = {"B1": "wheel driving", "B2": "PPL, mass centred", "B3": "PPL, physics-based set point",
-               "A": "PPL, Stage A", "C": "PPL, Stage C"}
-COND_MARK = {"B1": "x", "B2": "o", "B3": "s", "A": "^", "C": "D"}
+               "H": "PPL, tuned heuristic", "A": "PPL, Stage A", "C": "PPL, Stage C"}
+COND_MARK = {"B1": "x", "B2": "o", "B3": "s", "H": "v", "A": "^", "C": "D"}
 # legend above the axes, so that it never covers the data
 ABOVE = dict(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, fontsize=6, handlelength=1.4, columnspacing=0.8, borderaxespad=0.0)
 
@@ -74,7 +74,7 @@ def plot_traces(s: Summary, rv: Rover, T_phase: float, stem: Path, n_show_cycles
     _save(fig, stem)
 
 
-def plot_metrics_vs_slope(summaries: list[Summary], slopes, stem: Path, conditions=("B1", "B2", "B3", "A", "C")) -> None:
+def plot_metrics_vs_slope(summaries: list[Summary], slopes, stem: Path, conditions=CONDITIONS) -> None:
     metrics = [("slip_mean", "driven slip (mean)"), ("travel_eff", "travel efficiency"),
                ("cot", "cost of transport"), ("completed", "runs completed")]
     fig, axes = plt.subplots(2, 2, figsize=(PANEL_W, 3.9), sharex=True)
@@ -106,7 +106,7 @@ def plot_metrics_vs_slope(summaries: list[Summary], slopes, stem: Path, conditio
     _save(fig, stem)
 
 
-def plot_steepest(steep: dict, soils_idx, stem: Path, conditions=("B1", "B2", "B3", "A", "C")) -> None:
+def plot_steepest(steep: dict, soils_idx, stem: Path, conditions=CONDITIONS) -> None:
     fig, ax = plt.subplots(figsize=(PANEL_W, 2.2))
     x = np.arange(len(conditions))
     for i, cond in enumerate(conditions):
@@ -115,7 +115,7 @@ def plot_steepest(steep: dict, soils_idx, stem: Path, conditions=("B1", "B2", "B
                    zorder=3, edgecolor="white", lw=0.5)
         if np.isfinite(v).any():
             ax.hlines(np.nanmean(v), i - 0.3, i + 0.3, color=COND_COLOURS[cond], lw=2)
-    short = {"B1": "wheel\ndriving", "B2": "PPL\ncentred", "B3": "PPL\nphysics-based", "A": "PPL\nStage A", "C": "PPL\nStage C"}
+    short = {"B1": "wheel\ndriving", "B2": "PPL\ncentred", "B3": "PPL\nphysics-based", "H": "PPL\nheuristic", "A": "PPL\nStage A", "C": "PPL\nStage C"}
     ax.set_xticks(x); ax.set_xticklabels([short[c] for c in conditions], fontsize=6.5)
     ax.set_ylabel("steepest slope (deg)")
     ax.set_ylim(0, 40)  # upper bound of the bisection, so that the axis spans the search range

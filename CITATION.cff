@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite the article below and the software itself."
 type: software
 title: "pplcog: numerical evaluation and closed-loop simulation of adaptive centre-of-gravity control for push-pull locomotion rovers"
-version: 1.0.0
-date-released: 2026-10-08
+version: 1.1.0
+date-released: 2026-12-11
 license: MIT
 repository-code: "https://github.com/lniehaus/pplcog"
 # doi: 10.5281/zenodo.REPLACE  (concept DOI, inserted after the first Zenodo release)

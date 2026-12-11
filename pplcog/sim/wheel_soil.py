@@ -27,6 +27,10 @@ from ..params import Rover
 from .params_sim import SimParams, SoilWR
 
 
+class SinkageLimitError(ValueError):
+    """The load needs more sinkage than the wheel table covers (z_max_frac * r)."""
+
+
 def bearing_factors(phi: float) -> tuple[float, float, float]:
     """Prandtl-Reissner / Vesic bearing capacity factors (N_c, N_q, N_gamma)."""
     if phi < 1e-9:
@@ -117,16 +121,34 @@ class WheelTable:
         f = (s - self.s[k]) / (self.s[k + 1] - self.s[k])
         return k, f
 
-    def sinkage(self, W_half: float, s: float) -> float:
-        """Sinkage at which the vertical force equals W_half (per wheel)."""
+    def W_capacity(self, s: float) -> float:
+        """Vertical force per wheel at the table limit z = z_max_frac * r."""
+        k, f = self._s_index(s)
+        return float((1 - f) * self.W[-1, k] + f * self.W[-1, k + 1])
+
+    def at_limit(self, W_half: float, s: float) -> bool:
+        """True if the load needs more sinkage than the table covers; the wheel model is then invalid."""
+        return W_half > self.W_capacity(s)
+
+    def sinkage(self, W_half: float, s: float, strict: bool = False) -> float:
+        """Sinkage at which the vertical force equals W_half (per wheel).
+
+        Beyond the table limit the sinkage is clamped to z_max_frac * r, so the wheel carries less than
+        its load. With strict=True this raises SinkageLimitError instead; the time loop checks
+        `at_limit` and fails the run with the reason 'sinkage_limit'."""
         k, f = self._s_index(s)
         Wcol = (1 - f) * self.W[:, k] + f * self.W[:, k + 1]
+        if strict and W_half > Wcol[-1]:
+            raise SinkageLimitError(
+                f"load {W_half:.1f} N per wheel exceeds the {Wcol[-1]:.1f} N carried at the table limit "
+                f"z = {self.z[-1] * 1e3:.0f} mm (z_max_frac * r) at slip {s:.2f}; the wheel model is outside "
+                f"its validity range")
         return float(np.interp(W_half, Wcol, self.z, left=0.0, right=self.z[-1]))
 
-    def lookup(self, W_half: float, s: float):
+    def lookup(self, W_half: float, s: float, strict: bool = False):
         """(z, DP, T, dDP/ds) for a wheel at load W_half and slip s."""
         k, f = self._s_index(s)
-        z = self.sinkage(W_half, s)
+        z = self.sinkage(W_half, s, strict)
         def col(A, kk):
             return float(np.interp(z, self.z, A[:, kk]))
         DP = (1 - f) * col(self.DP, k) + f * col(self.DP, k + 1)
@@ -150,6 +172,6 @@ class WheelTable:
         return float(np.interp(T_lim, TT, ss))
 
     def traction_index(self, W_half: float, s: float = 0.3) -> float:
-        """Drawbar pull over load at a reference slip; used to stratify soils."""
-        _, DP, _, _ = self.lookup(W_half, s)
+        """Drawbar pull over load at a reference slip; used to stratify soils (strict: raises beyond the table)."""
+        _, DP, _, _ = self.lookup(W_half, s, strict=True)
         return DP / W_half
