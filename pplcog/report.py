@@ -43,8 +43,8 @@ the defaults in `pplcog/params.py`; edit the defaults, not this file.
 Sources:
 
 - *photo* = read from the labelled scale of Figure 1(a) of the manuscript;
-- *sibling* = published rovers of the same laboratory (Higa, Fujiwara and Iizuka 2024, HFI24;
-  Sugimoto, Fujiwara and Iizuka 2025, SFI25);
+- *sibling* = published rovers of the same laboratory (He, Fujiwara and Iizuka 2024, HFI24;
+  Sagara, Fujiwara and Iizuka 2025, SFI25);
 - *literature* = silica sand No. 5 properties (SFI25), Bekker constants for dry sand
   (Wong 2008, *Theory of Ground Vehicles*, Wo08), and the rigid-wheel model of
   Wong and Reece (1967, WR67);
