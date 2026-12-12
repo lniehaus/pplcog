@@ -37,7 +37,7 @@ def _page_code() -> str:
         return "\n".join(lines[i:j])
 
     return "\n".join(["const D2R=Math.PI/180;",
-                      block("const PRE=", "const KS="),
+                      block("const PRE=", "const SK="),
                       block("const SOILS=", "const SOIL_LABEL="),
                       block("const GL=", "const SLIP=")])
 

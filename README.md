@@ -17,7 +17,8 @@ manuscript, study); the two parameter tables with their provenance are
 first submission and are the files the article's Data Availability Statement refers to.
 
 An interactive 3D view shows the built rover (the `updated` preset) on silica sand No. 5,
-with the wheel sinkage and a quasi-static PPL climbing check:
+with the wheel sinkage and a quasi-static climbing check of the article's baseline conditions
+(wheel driving, PPL with the mass centred or at the physics-based set point) and of a hand-placed mass:
 [`docs/viz/`](docs/viz/), online at <https://lniehaus.github.io/pplcog/viz/>. It is one static
 page with three.js and its font bundled in `docs/viz/lib/`, so it also runs offline:
 `python3 -m http.server -d docs/viz 8000`, then open <http://localhost:8000>.
