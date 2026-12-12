@@ -62,7 +62,7 @@ td input.chg{border-color:var(--m);box-shadow:inset 3px 0 0 var(--m)}td input.er
 .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
 .hud{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none;max-width:calc(100% - 24px)}
 .hud span{background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:13px;max-width:100%}
-.hud .c{font-weight:700}.hud .bad{color:var(--bad);font-weight:600}
+.hud .c{font-weight:700}.hud .bad{color:var(--bad);font-weight:600}.hud .vw{border-color:#f59f00;color:light-dark(#8a5a00,#ffc078);font-weight:600}.hud .vb{border-color:var(--bad);color:var(--bad);font-weight:600}
 .hint{position:absolute;right:12px;bottom:8px;font-size:12px;color:var(--mute);pointer-events:none}
 .tag{display:none}
 .transport{display:flex;align-items:center;gap:4px;padding:4px 8px;border-top:1px solid var(--line);background:var(--card);flex:none}
@@ -80,6 +80,8 @@ td input.chg{border-color:var(--m);box-shadow:inset 3px 0 0 var(--m)}td input.er
 .tab{border:0;background:none;border-bottom:2px solid transparent;border-radius:0;min-height:44px;padding:0 10px;color:var(--mute);font-weight:600}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
 .tp{overflow:auto;padding:14px;flex:1;min-height:0}
+.val{font-size:12.5px;line-height:1.4;border-radius:8px;padding:7px 10px;margin:0 0 10px;border:1px solid var(--line);color:var(--mute)}.val b{display:block;font-size:13px}.val.w{border-color:#f59f00;background:color-mix(in srgb,#f59f00 10%,transparent);color:var(--ink)}.val.b{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,transparent);color:var(--ink)}.val.b b{color:var(--bad)}.val p{margin:3px 0 0}
+.sx .v{opacity:.45}
 .out{font-size:14px;line-height:1.4;font-weight:600;min-height:2.8em}.bad{color:var(--bad)}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .nums b{display:block;font-size:19px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -182,7 +184,7 @@ body.figmode .tag[hidden]{display:none}
 <main class="view">
 <div class="fig3" id="fig3"><div class="msg" id="msg">Loading the 3D view…</div>
 <div class="tag" id="tagC" hidden><span class="dot" style="background:var(--C)"></span> Built rover</div>
-<div class="hud" aria-live="off"><span class="c" id="hudC"></span><span id="hudP"></span></div>
+<div class="hud" aria-live="off"><span class="c" id="hudC"></span><span id="hudP"></span><span id="hudV" hidden></span></div>
 <div class="hint">Drag to orbit · scroll to zoom · right-drag to pan</div></div>
 <div class="transport">
 <button class="ib" id="play" aria-label="Pause"></button>
@@ -198,6 +200,7 @@ body.figmode .tag[hidden]{display:none}
 <section class="insp" aria-label="Results">
 <div class="tabs" role="tablist"><button class="tab" role="tab" id="tb-out" aria-selected="true" aria-controls="tOut">Outcome</button><button class="tab" role="tab" id="tb-sink" aria-selected="false" aria-controls="tSink">Sinkage</button><button class="tab" role="tab" id="tb-rail" aria-selected="false" aria-controls="tRail">Rail map</button></div>
 <div class="tp" id="tOut" role="tabpanel" aria-labelledby="tb-out">
+<div class="val" id="val"></div>
 <div class="out" id="u" aria-live="polite"></div>
 <div class="nums"><div><b id="L"></b><span>wheelbase, mm</span></div><div><b id="X"></b><span>mass on rail, mm</span></div><div><b id="Q"></b><span>N<sub>F</sub>/N<sub>R</sub></span></div></div>
 <div class="bar"><span><span class="dot" style="background:var(--F)"></span> Front</span><div class="t"><div id="bF" style="background:var(--F)"></div><em></em><i id="dF"></i></div><output id="oF"></output></div>
@@ -206,13 +209,14 @@ body.figmode .tag[hidden]{display:none}
 <h2 class="sec">Steepest slope it climbs</h2>
 <div id="steep"></div>
 <div class="sax" id="sax"></div>
+<p class="note bad" id="steepX" hidden>This soil sample lies outside the simulator's range, so these slopes are extrapolations of the wheel model.</p>
 <p class="note">Bar: quasi-static check with the current parameters. Grey band and tick: range and mean of the article's closed-loop simulation over 20 held-out soils, built rover. Dotted: current slope. Select a row to run that condition.</p>
 <h2 class="sec" id="factsT">At this slope</h2>
 <dl class="facts" id="facts"></dl>
 </div>
 <div class="tp" id="tSink" role="tabpanel" aria-labelledby="tb-sink" hidden>
 <p class="note" id="sinkLede" style="margin:0 0 10px"></p>
-<div id="wx"><div class="fig" id="fx"><svg id="sx" role="img" aria-label="Cross-section of a wheel in the sand, to scale"></svg></div><p class="cap">Cross-section to scale at the mean load per wheel. Dashed line: D/6, below which Bekker's rigid-wheel model is usually trusted.</p></div>
+<div id="wx"><div class="fig" id="fx"><svg id="sx" role="img" aria-label="Cross-section of a wheel in the sand, to scale"></svg></div><p class="cap">Cross-section to scale at the mean load per wheel. Dashed line: D/6, the sinkage limit of Bekker's closed-form rigid-wheel equations (Bekker 1969; Wong 2008); deeper, the sinkage values are less reliable.</p></div>
 <div id="wc"><div class="fig" id="fc"><svg id="sc" role="img" aria-label="Sinkage against load per wheel"></svg></div><p class="cap">Sinkage against load per wheel at slip 0.15. Dot: the rover's mean load per wheel.</p></div>
 </div>
 <div class="tp" id="tRail" role="tabpanel" aria-labelledby="tb-rail" hidden>
@@ -234,12 +238,15 @@ body.figmode .tag[hidden]{display:none}
 <p>The built rover (21.9 kg, of which 5 kg is the movable mass; wheels 170 mm in diameter and 60 mm wide) on a slope of silica sand No. 5. Each wheel sinks to the depth the simulator's wheel model gives for its live load, and each phase is checked: the anchored pair must hold the rover and the actuator must move the other unit. If a check fails, the rover slides back or gets stuck, with the failing pair in red. The four conditions are the three baselines of the article (wheel driving, PPL with the mass centred, PPL with the physics-based set point) and the hand-placed mass of the present build.</p>
 <h3>Loads and sinkage</h3>
 <p>Loads are quasi-static (Eq. 2): no load transfer from acceleration and no pitch from unequal sinkage. Each wheel sinks to the depth where the Wong–Reece normal stress integral carries its share of the pair load, at slip 0.15, as the simulator's wheel table does. Above 1.4 r there is no solution and the wheel is drawn at 1.4 r in red. The D/6 load limit is the load per wheel at which the same integral gives a sinkage of D/6. On the load bars, the red tick marks the pair load at that limit, and the sinkage turns red past it; the black tick marks N<sub>min</sub>, 10 % of the weight.</p>
+<h3>Where the wheel model is valid</h3>
+<p>Bekker's closed-form equations for a rigid wheel on soft soil hold for moderate sinkage, up to one sixth of the wheel diameter (D/6, 28 mm here), and for wheels larger than about 50 cm in diameter (Bekker 1969; Wong 2008; Meirion-Griffith and Spenko 2011). The 170 mm wheel already lies outside the second condition, so D/6 marks where the sinkage values become less reliable, not where the rover fails. The closed-loop simulation adds a hard limit: its wheel table ends at a sinkage of 0.6 r (51 mm), a run stops with a sinkage-limit failure when a wheel needs more, and a soil sample enters its population only if one wheel pair can carry the whole rover within that table at every slip from 0 to 0.95. The application flags all three cases: amber past D/6, red past 0.6 r or for a soil sample the simulation would reject. At the soft end of the sampled range a wheel sinks about twice D/6 under the rover's mean load, and one pair alone would sink beyond 0.6 r, so the simulation rejects that sample.</p>
+<p class="note">Bekker, M. G. (1969). <i>Introduction to Terrain-Vehicle Systems</i>. University of Michigan Press. · Wong, J. Y. (2008). <i>Theory of Ground Vehicles</i>, 4th ed. Wiley. · Meirion-Griffith, G. and Spenko, M. (2011). A modified pressure–sinkage model for small, rigid wheels on deformable terrains. <i>Journal of Terramechanics</i> 48(2), 149–155.</p>
 <h3>Climbing check</h3>
 <p>Per phase at nine points, the driving pair gives its drawbar pull at slip 0.15, or less at the torque limit, and the actuator must supply the rest of its unit's slope force within its limit; otherwise the rover is stuck. The anchored pair must hold the whole rover's slope force minus that pull with its shear and bulldozing capacity (the simulator's anchor_capacity); otherwise it slides back. Wheel driving keeps the extended wheelbase and the mass centred and climbs while the best drawbar pull of both pairs exceeds the slope force. The simulator's dynamic thresholds (0.5 s of sliding) and load transfer are not modelled, so its steepest slopes differ from this check. The actuator limit of 430 N is 0.7 × the 614 N theoretical stall force of the wheelbase drive, and 5 N·m is the wheel motor's rated torque.</p>
 <h3>Mass position</h3>
 <p>The physics-based set point is the Eq. 3 position for equal loads, clamped to the rail. The mass-centred conditions place it at the rail centre. The rover has no rail actuator: its mass is set by hand and fixed during a trial, which the last condition shows. Track widths and body shapes are schematic.</p>
 <h3>Parameter sources</h3>
-<p>The values come from the parameter sheet of the built rover: the total mass is weighed, the CoG height without the movable mass (203 mm) and the chassis CoG position (from the front-load fraction 0.488 at L = 360 mm) are measured, and the wheels are 170 mm in diameter and 60 mm wide. Assumed: the wheel-pair mass (12 % of the total each), the rail start relative to the rear contact, the CoG height of the movable mass (310 mm) and the phase duration. Soil: Wong's dry-sand Bekker values with the cohesion and friction angle of silica sand No. 5; the soft and stiff samples put k<sub>c</sub>, k<sub>φ</sub> and n at the ends of the simulator's sampling ranges. The closed-loop simulation rejects soil samples on which one wheel pair cannot carry the whole rover within the wheel model's range (sinkage up to 0.6 r); the soft-end sample is such a case.</p>
+<p>The values come from the parameter sheet of the built rover: the total mass is weighed, the CoG height without the movable mass (203 mm) and the chassis CoG position (from the front-load fraction 0.488 at L = 360 mm) are measured, and the wheels are 170 mm in diameter and 60 mm wide. Assumed: the wheel-pair mass (12 % of the total each), the rail start relative to the rear contact, the CoG height of the movable mass (310 mm) and the phase duration. Soil: Wong's dry-sand Bekker values with the cohesion and friction angle of silica sand No. 5; the soft and stiff samples put k<sub>c</sub>, k<sub>φ</sub> and n at the ends of the simulator's sampling ranges.</p>
 <p class="note">Runs fully in the browser. three.js r128 (MIT) and the Archivo font (SIL OFL 1.1) are bundled in <code>lib/</code>.</p>
 </div><form method="dialog" class="dlgf"><button>Close</button></form></dialog>
 
@@ -327,6 +334,15 @@ const CNAME=Object.fromEntries(CONDS.map(c=>[c[0],c[1]]));
 // closed-loop simulation of the article, 20 held-out soils (out/results_sim.json, steepest_deg): mean, min, max in degrees
 const PAPER={wd:[8.3,1.9,15.9],cen:[15.7,10.3,21.6],bal:[19.3,13.8,25.9]};
 function xmAt(o,L,th,cond=COND,frac=fixFrac){return cond==='bal'?Math.min(o.railHi,Math.max(o.railLo,xmStar(o,L,th))):cond==='fix'?o.railLo+frac*o.railLen:(o.railLo+o.railHi)/2}
+// the simulator's soil_valid: one pair carries the whole weight within its wheel table (z <= 0.6 r) at every slip from 0 to the stall slip
+const ZTAB=0.6,VSLIPS=[0,0.05,0.15,0.3,0.45,0.6,0.75,0.95];
+const simRange=o=>o.simOk??(o.simOk=VSLIPS.every(s=>wheel(ZTAB*o.r,s,o,soil).W>=0.5*o.W));
+function validity(o,zs){const r=o.r,d6=r/3,zt=ZTAB*r,mm=z=>fmt(z*1000)+' mm',L=[];let lv=0;
+ if(!simRange(o)){lv=2;L.push(['Outside the simulator\'s soil range','One wheel pair cannot carry the whole rover within the wheel table (0.6 r = '+mm(zt)+'). The closed-loop simulation rejects this soil sample.'])}
+ if(zs.some(z=>z==null)){lv=2;L.push(['No sinkage equilibrium','A wheel needs more than 1.4 r of sinkage: the wheel model has no solution.'])}
+ else{const z=Math.max(...zs);if(z>zt){lv=2;L.push(['Past the simulator\'s wheel table','Sinkage '+mm(z)+' exceeds 0.6 r ('+mm(zt)+'); a closed-loop run would stop here with a sinkage-limit failure.'])}
+  else if(z>d6){lv=Math.max(lv,1);L.push(['Sinkage beyond D/6','Sinkage '+mm(z)+' exceeds D/6 ('+mm(d6)+'), the limit of Bekker\'s closed-form rigid-wheel equations; the values are less reliable.'])}}
+ return{lv,L}}
 function wdInfo(o,th){const ld=loads(o,xmAt(o,o.Lmax,th,'wd'),o.Lmax,th),need=o.M*g*Math.sin(th);
  if(ld.NF<=0||ld.NR<=0)return{ok:false,res:'tip',need,pull:NaN};
  const a=wdBest(o,ld.NF/2),b=wdBest(o,ld.NR/2);if(a==null||b==null)return{ok:false,res:'sink',need,pull:NaN};
@@ -427,6 +443,8 @@ function card(q,ok){const o=O,kk=q.k%4;let ph;
  if(q.wd)ph=q.stuck?'wheels spin':'both pairs drive';
  else{const an=q.stuck?(kk%2===0?'stuck, rear wheels spin':'stuck, front wheels spin'):kk%2===0?'front pair anchored, rear drives':'rear pair anchored, front drives';ph=`Phase ${kk+1} of 4 · ${kk%2===0?'contract':'extend'} · ${an}`}
  const hp=$('hudP');hp.textContent=ph;hp.className=q.stuck?'bad':'';
+ const V=validity(o,[q.zF,q.zR]),hv=$('hudV'),vb=$('val');hv.hidden=V.lv===0;if(V.lv){hv.textContent=V.L[0][0];hv.className=V.lv===2?'vb':'vw'}
+ vb.className='val'+(V.lv===2?' b':V.lv===1?' w':'');vb.innerHTML=V.lv?V.L.map(([h,t])=>`<b>${h}</b><p>${t}</p>`).join(''):'Wheel model valid: sinkage within D/6 on both pairs.';
  const v=verdict(),u=$('u');u.textContent=v.text;u.className='out'+(v.ok?'':' bad');
  $('L').textContent=fmt(q.L*1000);$('X').textContent=fmt((q.xm-o.railLo)*1000);$('Q').textContent=q.NR>0&&q.NF>=0?fmt(q.NF/q.NR,2):'—';
  const zt=z=>z==null?'> 1.4 r':fmt(z*1000)+' mm';
@@ -438,7 +456,7 @@ const svv=v=>v===undefined||Number.isNaN(v)?'…':v>=45?'≥ 45°':fmt(v,1)+'°'
 function drawSteep(){const vals=CONDS.map(c=>STEEP[c[0]]).filter(Number.isFinite),mx=Math.max(30,Math.ceil(Math.max(0,...vals,...Object.values(PAPER).map(p=>p[2]))/5)*5),P_=v=>Math.min(100,v/mx*100),cur=P_(theta/D2R);
  $('steep').innerHTML=CONDS.map(([k,n])=>{const v=STEEP[k],p=PAPER[k],lab=k==='fix'?`${n} at ${Math.round(fixFrac*100)} %`:n;
   return `<button class="sr" data-c="${k}" aria-pressed="${k===COND}"><span class="sl">${lab}</span><span class="sb">${Number.isFinite(v)?`<span class="v" style="width:${P_(v)}%"></span>`:''}${p?`<span class="rng" style="left:${P_(p[1])}%;width:${P_(p[2])-P_(p[1])}%"></span><span class="mean" style="left:${P_(p[0])}%"></span>`:''}<span class="cur" style="left:${cur}%"></span></span><output class="${v===0?'bad':''}">${svv(v)}</output></button>`}).join('');
- $('sax').innerHTML=[0,1,2,3].map(i=>`<span>${fmt(mx*i/3)}°</span>`).join('')}
+ $('sax').innerHTML=[0,1,2,3].map(i=>`<span>${fmt(mx*i/3)}°</span>`).join('');const x=!simRange(O);$('steepX').hidden=!x;$('steep').classList.toggle('sx',x)}
 $('steep').onclick=e=>{const b=e.target.closest('.sr');if(b&&b.dataset.c!==COND)setCond(b.dataset.c)};
 function drawRail(){$('rmT').textContent='· '+fmt(theta/D2R,1)+'°';const el=$('rmb');
  el.innerHTML=(RM?RM.map(r=>`<i style="background:${RMC[r]}"></i>`).join(''):'')+`<em style="left:${fixFrac*100}%;opacity:${COND==='fix'?1:.35}"></em>`}
